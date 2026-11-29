@@ -15,7 +15,7 @@ export const getAccount = cache(async () => {
   if (!expectedHost(await headers(), "app")) notFound();
   const client = await serverClient();
   const { data, error } = await client.auth.getClaims();
-  if (error || !data?.claims.sub) redirect("/");
+  if (error || !data?.claims.sub) redirect("/account/sign-in");
   const memberships = await client
     .from("organisation_memberships")
     .select("role, organisations!inner(id, name, slug, timezone)")

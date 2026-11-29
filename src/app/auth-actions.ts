@@ -29,5 +29,5 @@ export async function signOut() {
   const client = await serverClient();
   const { error } = await client.auth.signOut({ scope: "local" });
   if (error) throw new Error("Could not sign out. Please try again.");
-  redirect("/");
+  redirect("/account/sign-in");
 }

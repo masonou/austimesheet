@@ -59,6 +59,12 @@ export async function applyUpgrade(db, { beforePinLogin } = {}) {
       "utf8",
     ),
   );
+  await db.exec(
+    await readFile(
+      new URL("../supabase/migrations/20261129000100_venue_enquiries.sql", import.meta.url),
+      "utf8",
+    ),
+  );
 }
 async function applyProfiles(db) {
   await db.exec(

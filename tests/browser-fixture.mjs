@@ -92,6 +92,7 @@ export async function browserFixture() {
     };
   }
   const signatures = {
+    submit_venue_enquiry: ["venue", "email", "source_key"],
     create_employee: [
       "org",
       "employee",

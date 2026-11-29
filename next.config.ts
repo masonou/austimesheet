@@ -4,7 +4,8 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
   turbopack: {
     rules: {
-      "*.css": {
+      // Tailwind lives in the global stylesheet. Let Next compile CSS Modules.
+      "globals.css": {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },

@@ -12,7 +12,7 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
         <button className="button" onClick={reset}>
           Try again
         </button>
-        <Link href="/">Back to sign in</Link>
+        <Link href="/account/sign-in">Back to sign in</Link>
       </div>
     </main>
   );

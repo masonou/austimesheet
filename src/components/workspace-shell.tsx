@@ -42,7 +42,7 @@ export function WorkspaceShell({
               <span className="sample-tag">
                 <FlaskConical size={14} /> Sample data
               </span>
-              <Link href="/">Sign in</Link>
+              <Link href="/account/sign-in">Sign in</Link>
             </>
           ) : (
             <>

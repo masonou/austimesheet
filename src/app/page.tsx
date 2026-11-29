@@ -1,75 +1,208 @@
+import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays, Clock3, PanelsTopLeft } from "lucide-react";
+import {
+  ArrowRight, ArrowUpRight, CalendarDays, Check, CirclePlay,
+  Coffee, Croissant, Download, FileSpreadsheet, Martini, UtensilsCrossed,
+} from "lucide-react";
 import { Brand } from "@/components/brand";
-import { LoginForm } from "@/components/login-form";
+import { venuePlan } from "@/lib/venue-plan";
+import styles from "./landing.module.css";
+
+export const metadata: Metadata = {
+  title: "Timesheets for Australian hospitality venues",
+  description: "Clock staff in on a shared tablet, review weekly timesheets and export hours for payroll. See Shiftbook pricing and register your venue.",
+};
+
+const registerPath = "/account/register";
+const demoPath = "/preview/admin";
+
+function RegisterLink({ compact = false }: { compact?: boolean }) {
+  return (
+    <Link className={compact ? styles.navButton : styles.primaryButton} href={registerPath}>
+      {compact ? "Get started" : "Register your venue"} <ArrowRight size={17} aria-hidden />
+    </Link>
+  );
+}
+
+function ShiftReceipt() {
+  return (
+    <figcaption className={styles.receipt}>
+      <div className={styles.receiptHeader}><span className={styles.receiptDot} /> Sample shift record</div>
+      <strong>Wattle Lane Café</strong>
+      <dl>
+        <div><dt>Team member</dt><dd>Alex Lee</dd></div>
+        <div><dt>Clock in</dt><dd>7:00 am</dd></div>
+        <div><dt>Clock out</dt><dd>1:00 pm</dd></div>
+      </dl>
+      <div className={styles.receiptTotal}><span>Shift total</span><b>6h 00m</b></div>
+    </figcaption>
+  );
+}
+
+function KioskExample() {
+  return (
+    <div className={styles.kioskExample}>
+      <span className={styles.previewMeta}>Wattle Lane Café</span>
+      <strong>7:00 <small>am</small></strong>
+      <span className={styles.pinDots}>● ● ● ● ● ●</span>
+      <span className={styles.kioskStatus}><Check size={13} /> Alex clocked in</span>
+    </div>
+  );
+}
+
+function TimesheetExample() {
+  return (
+    <div className={styles.sheetExample}>
+      <div className={styles.sheetTitle}><CalendarDays size={15} /> Weekly timesheet</div>
+      {[
+        ["AL", "Alex Lee", "18h 30m"],
+        ["RN", "Ruby Nguyen", "6h 00m"],
+        ["ST", "Sam Taylor", "10h 30m"],
+      ].map(([initials, name, hours]) => (
+        <div className={styles.sampleRow} key={initials}>
+          <span>{initials}</span><b>{name}</b><small>{hours}</small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ExportExample() {
+  return (
+    <div className={styles.exportExample}>
+      <div className={styles.workbook}>
+        <FileSpreadsheet size={27} strokeWidth={1.5} />
+        <div><strong>Weekly hours</strong><small>Excel workbook</small></div>
+      </div>
+      <div className={styles.exportRow}><span>16–22 Nov</span><b>35h 00m</b></div>
+      <div className={styles.exportBar}><Download size={13} /> Export Excel</div>
+    </div>
+  );
+}
+
+const steps = [
+  {
+    title: "Clock in on a tablet",
+    text: "Each team member uses their six-digit PIN on a shared venue tablet to start and finish a shift.",
+    visual: <KioskExample />, colour: styles.kioskArt,
+  },
+  {
+    title: "Review the week",
+    text: "See everyone’s hours together. Check split shifts, fix a missed clock-in and mark the shift as reviewed.",
+    visual: <TimesheetExample />, colour: styles.sheetArt,
+  },
+  {
+    title: "Export your hours",
+    text: "Download Excel or CSV reports for payroll, with weekday, Saturday and Sunday hours already split out.",
+    visual: <ExportExample />, colour: styles.exportArt,
+  },
+];
 
 export default function Home() {
   return (
-    <div className="entry">
-      <header className="topbar">
-        <Brand />
+    <div className={styles.landing}>
+      <a className={styles.skipLink} href="#main-content">Skip to content</a>
+      <header className={styles.header}>
+        <div className={styles.headerInner}>
+          <Brand />
+          <nav className={styles.sectionNav} aria-label="Page sections">
+            <a href="#how-it-works">How it works</a>
+            <a href="#pricing">Pricing</a>
+          </nav>
+          <nav className={styles.accountNav} aria-label="Account">
+            <Link className={styles.login} href="/account/sign-in">Sign in</Link>
+            <RegisterLink compact />
+          </nav>
+        </div>
       </header>
-      <main className="entry-grid">
-        <section className="login-panel">
-          <div className="login-inner">
-            <p className="eyebrow">
-              <span className="rule" /> Staff workspace
-            </p>
-            <h1>Welcome back.</h1>
-            <p className="lead">Sign in to your timesheet workspace.</p>
-            <LoginForm />
-            <div className="preview-link">
-              <Link href="/preview/admin">
-                <PanelsTopLeft size={17} /> Explore the sample workspace
+
+      <main id="main-content">
+        <section className={styles.hero} aria-labelledby="hero-title">
+          <div className={styles.heroCopy}>
+            <p className={styles.eyebrow}><span /> Built for Australian hospitality</p>
+            <h1 id="hero-title">Timesheets,<br /><em>served simple.</em></h1>
+            <p className={styles.intro}>Your team clocks in on one tablet. You review their hours and export the week’s timesheets for payroll.</p>
+            <div className={styles.heroActions}>
+              <RegisterLink />
+              <Link className={styles.demoButton} href={demoPath}>
+                <CirclePlay size={19} strokeWidth={1.65} aria-hidden /> Try the demo
               </Link>
             </div>
+            <a className={styles.priceNote} href="#pricing">
+              Unlimited staff <span>·</span> ${venuePlan.monthly}/month or ${venuePlan.yearly}/year <ArrowUpRight size={13} aria-hidden />
+            </a>
           </div>
+          <figure className={styles.heroVisual}>
+            <Image className={styles.heroImage} src="/images/cafe-service.webp"
+              alt="A café barista pours steamed milk into a flat white beside the espresso machine."
+              width={1448} height={1086} unoptimized preload />
+            <ShiftReceipt />
+          </figure>
         </section>
-        <section className="folio" aria-label="Sample weekly timesheet">
-          <div className="folio-head">
-            <span className="eyebrow">Shiftbook / Weekly record</span>
-            <span className="folio-tag">Sample data</span>
+
+        <div className={styles.venueBand}>
+          <div className={styles.venueList}>
+            <span className={styles.bandLabel}>Made for</span>
+            <ul aria-label="Types of venue">
+              {[
+                { name: "Cafés", Icon: Coffee }, { name: "Restaurants", Icon: UtensilsCrossed },
+                { name: "Bars & pubs", Icon: Martini }, { name: "Bakeries", Icon: Croissant },
+              ].map(({ name, Icon }) => (
+                <li key={name}><Icon size={24} strokeWidth={1.45} aria-hidden />{name}</li>
+              ))}
+            </ul>
           </div>
-          <div className="folio-title">
-            The weekly
-            <br />
-            <em>timesheet.</em>
+        </div>
+
+        <section className={styles.walkthrough} id="how-it-works" aria-labelledby="how-title">
+          <div className={styles.sectionHeading}>
+            <div>
+              <p className={styles.eyebrow}><span /> How it works</p>
+              <h2 id="how-title">From clock-in to payroll.</h2>
+            </div>
+            <Link className={styles.textLink} href={demoPath}>Visit the sample café <ArrowUpRight size={16} aria-hidden /></Link>
           </div>
-          <div className="paper">
-            <div className="paper-top">
-              <span>
-                <CalendarDays size={17} />
-                16–22 Nov 2026
-              </span>
-              <span>W47</span>
-            </div>
-            <div className="paper-person">
-              <span className="avatar">AL</span>
-              <div>
-                <strong>Alex Lee</strong>
-                <small>Work sessions</small>
-              </div>
-            </div>
-            {[
-              ["Mon 16", "07:00 – 13:00", "6h"],
-              ["Tue 17", "08:00 – 15:30", "7h 30m"],
-              ["Thu 19", "11:00 – 16:00", "5h"],
-            ].map(([day, time, hours]) => (
-              <div className="paper-row" key={day}>
-                <b>{day}</b>
-                <span>{time}</span>
-                <strong>{hours}</strong>
-              </div>
+          <ol className={styles.steps}>
+            {steps.map(({ title, text, visual, colour }, i) => (
+              <li key={title} className={styles.step}>
+                <div className={`${styles.stepArt} ${colour}`} aria-hidden="true">{visual}</div>
+                <h3><span>{String(i + 1).padStart(2, "0")}</span>{title}</h3>
+                <p>{text}</p>
+              </li>
             ))}
-            <div className="paper-total">
-              <span>
-                <Clock3 size={16} /> Weekly total
-              </span>
-              <strong>18h 30m</strong>
+          </ol>
+        </section>
+
+        <section className={styles.pricing} id="pricing" aria-labelledby="pricing-title">
+          <div className={styles.pricingInner}>
+            <div>
+              <p className={styles.eyebrow}><span /> Venue pricing</p>
+              <h2 id="pricing-title">One venue.<br /><em>Unlimited staff.</em></h2>
+              <p className={styles.pricingText}>Both options include the shared kiosk, weekly timesheets and payroll exports for your whole team.</p>
+            </div>
+            <div className={styles.plan}>
+              <dl className={styles.rates}>
+                <div><dt>Monthly</dt><dd><strong>${venuePlan.monthly}</strong> / month</dd></div>
+                <div><dt>Annual</dt><dd><strong>${venuePlan.yearly}</strong> / year</dd></div>
+              </dl>
+              <p className={styles.currency}>Prices in AUD. Save ${venuePlan.monthly * 12 - venuePlan.yearly} a year with annual billing.</p>
+              <div className={styles.planAction}>
+                <RegisterLink />
+                <p>Send a venue enquiry and we’ll be in touch to set up your workspace.</p>
+              </div>
             </div>
           </div>
         </section>
       </main>
+
+      <footer className={styles.footer}>
+        <Brand />
+        <div>
+          <Link href={demoPath}>Sample workspace</Link>
+          <Link href="/account/sign-in">Staff sign in <ArrowUpRight size={14} aria-hidden /></Link>
+        </div>
+      </footer>
     </div>
   );
 }

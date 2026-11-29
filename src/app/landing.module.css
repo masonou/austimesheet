@@ -1,0 +1,379 @@
+.landing {
+  --paper: #faf9f3;
+  --forest: #193e33;
+  --ink: #183a30;
+  --leaf: #537155;
+  --muted: #58635b;
+  --line: #d8dcd0;
+  --serif: Georgia, "Times New Roman", serif;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --gutter: clamp(1.25rem, 5.5vw, 5.25rem);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.headerInner, .hero, .venueList, .walkthrough, .pricingInner, .footer {
+  width: min(calc(100% - var(--gutter) * 2), 1250px);
+  margin-inline: auto;
+}
+.landing a { text-decoration: none; }
+.landing a:focus-visible { outline: 3px solid #83983d; outline-offset: 5px; }
+.skipLink {
+  position: fixed;
+  z-index: 10;
+  top: 0.6rem;
+  left: 0.6rem;
+  padding: 0.75rem 1rem;
+  transform: translateY(-150%);
+  background: white;
+  color: var(--ink);
+}
+.skipLink:focus-visible { transform: none; }
+.header { border-bottom: 1px solid var(--line); }
+.headerInner {
+  min-height: 82px;
+  display: flex;
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+}
+.landing :global(.brand) {
+  color: var(--forest);
+  gap: 0.58rem;
+  font-size: 1.78rem;
+  line-height: 1;
+  letter-spacing: -0.075em;
+  font-weight: 710;
+}
+.landing :global(.brand) img { width: 36px; height: 36px; }
+.sectionNav, .accountNav { display: flex; align-items: center; }
+.sectionNav { gap: 2rem; }
+.accountNav { margin-left: auto; gap: 1.7rem; }
+.sectionNav a, .login { font-size: 0.93rem; font-weight: 540; color: var(--ink); }
+.sectionNav a:hover, .login:hover, .footer a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.primaryButton, .navButton, .demoButton, .textLink, .priceNote {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  gap: 0.65rem;
+}
+.primaryButton, .navButton, .demoButton {
+  border-radius: 7px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.primaryButton, .navButton { background: var(--forest); color: white; }
+.landing .primaryButton:hover, .landing .navButton:hover { background: #2c5545; color: white; }
+.navButton { min-height: 42px; padding: 0.65rem 1.05rem; font-size: 0.9rem; }
+.primaryButton, .demoButton { min-height: 50px; padding: 0.8rem 1.25rem; font-size: 0.94rem; }
+.hero {
+  display: grid;
+  grid-template-columns: 0.98fr 1fr;
+  align-items: center;
+  gap: clamp(3rem, 5.2vw, 5rem);
+  padding-block: clamp(3.25rem, 4.6vw, 4.7rem) clamp(4rem, 5.55vw, 5.35rem);
+}
+.eyebrow, .bandLabel, .previewMeta, .receiptHeader {
+  text-transform: uppercase;
+  font-size: 0.65rem;
+  letter-spacing: 0.145em;
+  font-weight: 650;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: #4c664c;
+  font-size: 0.69rem;
+  line-height: 1.5;
+}
+.eyebrow > span { width: 1.65rem; height: 2px; background: #92a674; }
+.hero h1, .walkthrough h2, .pricing h2 {
+  font-family: var(--serif);
+  font-weight: 400;
+}
+.hero h1 {
+  margin-block: 1.2rem 1.3rem;
+  font-size: clamp(4.25rem, 6.65vw, 6.5rem);
+  line-height: 0.99;
+  letter-spacing: -0.067em;
+}
+.hero h1 em, .pricing h2 em { color: var(--leaf); font-weight: 400; }
+.hero h1 em { white-space: nowrap; }
+.intro {
+  max-width: 26rem;
+  font-size: clamp(1.03rem, 1.32vw, 1.19rem);
+  line-height: 1.55;
+  letter-spacing: -0.017em;
+  color: #47594d;
+}
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.9rem;
+}
+.demoButton { border: 1px solid #aab6a6; color: var(--forest); gap: 0.55rem; }
+.landing .demoButton:hover { background: #edf0e5; color: var(--forest); }
+.priceNote {
+  margin-top: 1rem;
+  gap: 0.4rem;
+  color: #59685a;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.priceNote:hover { text-decoration: underline; text-underline-offset: 3px; }
+.heroVisual { position: relative; margin: 0; min-width: 0; }
+.heroImage {
+  width: 100%;
+  aspect-ratio: 1.34;
+  height: auto;
+  display: block;
+  object-fit: cover;
+  border-radius: 15px;
+  background: #b39b72;
+}
+.receipt {
+  position: absolute;
+  bottom: -1.4rem;
+  left: -1.45rem;
+  width: clamp(10.5rem, 15.8vw, 13.8rem);
+  padding: 1.05rem 1.05rem 0.84rem;
+  transform: rotate(-4deg);
+  background: #fffdf4;
+  color: #294335;
+  box-shadow: 0 5px 13px #18271927, 0 14px 32px #1e281e13;
+  border-radius: 2px 2px 0 0;
+}
+.receipt::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% - 1px);
+  height: 6px;
+  background: linear-gradient(135deg, #fffdf4 25%, transparent 25%) -5px 0 / 10px 10px repeat-x,
+    linear-gradient(225deg, #fffdf4 25%, transparent 25%) -5px 0 / 10px 10px repeat-x;
+}
+.receiptHeader {
+  display: flex;
+  gap: 0.42rem;
+  align-items: center;
+  font-family: var(--mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.12em;
+}
+.receiptDot { width: 7px; height: 7px; border-radius: 50%; background: #749653; }
+.receipt > strong {
+  display: block;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: clamp(1.2rem, 1.6vw, 1.48rem);
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+  margin-top: 0.46rem;
+}
+.receipt dl {
+  display: grid;
+  gap: 0.14rem;
+  padding-block: 0.52rem;
+  margin-block: 0.65rem 0.47rem;
+  border-block: 1px dashed #b6bbaa;
+  font-family: var(--mono);
+  font-size: 0.61rem;
+}
+.receipt dl > div, .receiptTotal, .exportRow { display: flex; justify-content: space-between; gap: 0.5rem; }
+.receipt dt { color: #576055; }
+.receiptTotal { font-size: 0.72rem; font-family: var(--mono); }
+.receiptTotal b { font-weight: 700; }
+.venueBand { background: var(--forest); color: #fafaf0; }
+.venueList, .venueList ul, .venueList li { display: flex; align-items: center; }
+.venueList { min-height: 83px; gap: clamp(1rem, 5vw, 5rem); }
+.bandLabel { color: #ccdbc0; white-space: nowrap; font-size: 0.62rem; }
+.venueList ul { flex: 1; justify-content: space-between; list-style: none; gap: 1rem; }
+.venueList li {
+  flex: 1;
+  justify-content: center;
+  gap: 0.75rem;
+  font-family: var(--serif);
+  font-size: clamp(1.15rem, 1.55vw, 1.5rem);
+  letter-spacing: -0.025em;
+  border-left: 1px solid #ffffff32;
+  line-height: 1.3;
+}
+.venueList li svg { color: #cfe4b0; }
+.walkthrough { padding-block: clamp(3.8rem, 6vw, 6rem); }
+.sectionHeading { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; margin-bottom: 1.85rem; }
+.walkthrough h2, .pricing h2 {
+  font-size: clamp(2.55rem, 4.1vw, 4.1rem);
+  line-height: 1.06;
+  letter-spacing: -0.058em;
+  margin-top: 0.75rem;
+}
+.textLink {
+  flex: none;
+  gap: 0.4rem;
+  border-bottom: 1px solid #a1ae96;
+  color: var(--forest);
+  font-size: 0.87rem;
+  font-weight: 550;
+  padding-bottom: 0.18rem;
+  margin-bottom: 0.35rem;
+}
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1rem, 2.2vw, 2.1rem); list-style: none; }
+.stepArt {
+  display: grid;
+  place-items: center;
+  height: clamp(160px, 16vw, 218px);
+  border-radius: 11px;
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+}
+.kioskArt { background: #e3eadb; }
+.sheetArt { background: #f2e6d7; }
+.exportArt { background: #e4e9e5; }
+.stepArt::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(#63735c36 0.7px, transparent 0.8px);
+  background-size: 8px 8px;
+}
+.stepArt > div {
+  background: #fffef7;
+  color: var(--ink);
+  width: 68%;
+  max-width: 232px;
+  border-radius: 8px;
+  box-shadow: 0 7px 15px #33482e16;
+  line-height: 1.35;
+}
+.kioskExample {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 0.33rem;
+  border: 5px solid #294238;
+  padding: 0.85rem 0.6rem;
+  transform: rotate(-3deg);
+}
+.previewMeta { font-size: 0.53rem; color: #52705c; }
+.kioskExample > strong { font-size: 2.1rem; line-height: 1; letter-spacing: -0.07em; font-weight: 550; }
+.kioskExample strong small { font-size: 0.86rem; }
+.pinDots { letter-spacing: 0.12em; color: #657a65; font-size: 0.6rem; }
+.kioskStatus, .exportBar { display: flex; justify-content: center; align-items: center; gap: 0.35rem; font-size: 0.6rem; font-weight: 650; }
+.kioskStatus { color: #244e37; background: #e4f1d5; border-radius: 3px; padding: 0.25rem 0.65rem; }
+.sheetExample, .exportExample { padding: 0.8rem 1rem; }
+.sheetExample { transform: rotate(2deg); }
+.sheetTitle, .workbook { display: flex; align-items: center; gap: 0.42rem; font-weight: 650; font-size: 0.75rem; }
+.sheetTitle { padding-bottom: 0.4rem; }
+.sampleRow { display: flex; align-items: center; gap: 0.4rem; padding-block: 0.3rem; border-top: 1px solid #e3e8dc; font-size: 0.63rem; }
+.sampleRow > span { background: #e6ecd9; padding: 0.22rem; border-radius: 50%; font-size: 0.49rem; color: #5a6950; }
+.sampleRow:nth-child(3) > span { background: #f2dfcd; }
+.sampleRow:nth-child(4) > span { background: #dfe9e8; }
+.sampleRow b, .sampleRow small { font-weight: 550; }
+.sampleRow small { margin-left: auto; white-space: nowrap; font-size: inherit; }
+.exportExample { transform: rotate(-2deg); }
+.workbook { gap: 0.6rem; }
+.workbook svg { color: #4e7657; }
+.workbook small { display: block; font-weight: 400; font-size: 0.6rem; color: #5b695e; }
+.exportRow { border-top: 1px dashed #c6cdbd; margin-top: 0.65rem; padding-block: 0.55rem; font-family: var(--mono); font-size: 0.6rem; }
+.exportBar { border-radius: 4px; padding: 0.35rem; background: var(--forest); color: #fff; }
+.step h3 { display: flex; align-items: center; gap: 0.63rem; margin-top: 1.05rem; font-size: clamp(1.12rem, 1.62vw, 1.5rem); line-height: 1.3; font-weight: 570; letter-spacing: -0.035em; }
+.step h3 span { color: #63765b; font-size: 0.66rem; font-family: var(--mono); font-weight: 550; letter-spacing: 0; }
+.step > p, .pricingText, .planAction p { color: var(--muted); font-size: 0.97rem; line-height: 1.55; margin-top: 0.45rem; }
+.pricing { background: #e9eedf; border-block: 1px solid #dce3d1; }
+.pricingInner { padding-block: clamp(3.8rem, 6.6vw, 6.3rem); display: grid; grid-template-columns: 0.85fr 1fr; align-items: center; gap: clamp(2rem, 7vw, 8rem); }
+.pricingText { max-width: 25rem; margin-top: 1.1rem; }
+.plan { border: 1px solid #cbd4bf; background: #fcfcf5; padding: clamp(1.25rem, 2.5vw, 2.3rem); border-radius: 11px; }
+.rates { display: grid; grid-template-columns: 1fr 1fr; }
+.rates > div + div { border-left: 1px solid var(--line); padding-left: clamp(1rem, 2vw, 2rem); }
+.rates dt { color: #4e614c; text-transform: uppercase; font-weight: 600; font-size: 0.7rem; letter-spacing: 0.12em; }
+.rates dd { font-size: 0.85rem; color: #586452; margin-top: 0.2rem; }
+.rates dd strong { font-family: var(--serif); font-size: clamp(2.3rem, 3.8vw, 3.6rem); line-height: 1.16; font-weight: 400; color: var(--ink); letter-spacing: -0.07em; }
+.currency { font-size: 0.8rem; color: #4f604d; margin-top: 1rem; }
+.planAction { border-top: 1px solid var(--line); padding-top: 1.35rem; margin-top: 1.25rem; }
+.planAction p { font-size: 0.82rem; margin-top: 0.65rem; }
+.footer { padding-block: 1.7rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.footer :global(.brand) { font-size: 1.4rem; }
+.footer :global(.brand) img { width: 29px; height: 29px; }
+.footer > div, .footer > div a { display: flex; align-items: center; gap: 0.3rem; }
+.footer > div { gap: 1.5rem; }
+.footer > div a { color: #475e4c; font-size: 0.85rem; }
+@media (min-width: 761px) and (max-width: 1050px) {
+  .hero { grid-template-columns: 1.04fr 1fr; gap: 2.4rem; }
+  .heroImage { aspect-ratio: 1.07; }
+  .hero h1 { font-size: clamp(3.9rem, 7vw, 4.7rem); }
+  .heroActions { gap: 0.5rem; }
+  .primaryButton, .demoButton { padding-inline: 0.85rem; font-size: 0.86rem; }
+  .stepArt > div { width: 78%; }
+}
+@media (max-width: 760px) {
+  .headerInner { gap: 1.2rem; min-height: 68px; }
+  .sectionNav { gap: 1rem; }
+  .accountNav { gap: 1rem; }
+  .hero { grid-template-columns: 1fr; gap: 2.35rem; max-width: 570px; padding-block: 2.9rem 3.5rem; }
+  .hero h1 { font-size: clamp(4.25rem, 10.9vw, 5.8rem); margin-block: 0.85rem 1.05rem; }
+  .heroActions { margin-top: 1.45rem; }
+  .heroVisual { margin-left: 0.85rem; }
+  .heroImage { aspect-ratio: 1.56; border-radius: 11px; }
+  .receipt { left: -0.68rem; bottom: -1.15rem; width: 10.5rem; padding: 0.8rem 0.85rem 0.6rem; }
+  .receipt > strong { font-size: 1.16rem; }
+  .receipt dl { margin-top: 0.45rem; padding-block: 0.4rem; }
+  .venueList { padding-block: 1rem; gap: 1rem; }
+  .venueList ul { display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 1rem; row-gap: 0.85rem; }
+  .venueList li { justify-content: flex-start; padding-left: 1rem; gap: 0.5rem; font-size: 1.06rem; }
+  .venueList li svg { width: 19px; height: 19px; }
+  .steps { grid-template-columns: 1fr; gap: 1.8rem; }
+  .step { display: grid; grid-template-columns: 40% 1fr; grid-template-rows: auto 1fr; gap: 0 1.25rem; }
+  .stepArt { grid-row: 1 / 3; height: 145px; }
+  .stepArt > div { width: 85%; }
+  .step h3 { margin-top: 0.7rem; }
+  .sectionHeading { align-items: flex-start; flex-direction: column; gap: 0.6rem; }
+  .pricingInner { grid-template-columns: 1fr; gap: 1.55rem; }
+  .pricing h2 br { display: none; }
+  .pricing h2 em::before { content: " "; }
+}
+@media (max-width: 580px) {
+  .headerInner { flex-wrap: wrap; justify-content: space-between; gap: 0; padding-block: 0.85rem 0.58rem; }
+  .headerInner :global(.brand) { font-size: 1.45rem; }
+  .headerInner :global(.brand) img { width: 30px; height: 30px; }
+  .sectionNav { order: 3; width: 100%; border-top: 1px solid var(--line); margin-top: 0.72rem; gap: 1.65rem; }
+  .sectionNav a { padding-block: 0.52rem 0.12rem; font-size: 0.85rem; }
+  .login, .navButton { font-size: 0.83rem; }
+  .navButton { min-height: 36px; padding: 0.5rem 0.75rem; }
+  .navButton svg { width: 14px; }
+  .hero { padding-top: 2.4rem; }
+  .eyebrow { font-size: 0.62rem; }
+  .hero h1 { font-size: clamp(2.95rem, 15vw, 4.65rem); }
+  .heroActions { gap: 0.58rem; }
+  .primaryButton, .demoButton { padding-inline: 0.87rem; font-size: 0.86rem; gap: 0.42rem; min-height: 46px; }
+  .priceNote { font-size: 0.7rem; }
+  .receipt { width: 9.55rem; bottom: -1.3rem; }
+  .receiptHeader { font-size: 0.51rem; }
+  .receipt > strong { font-size: 1.02rem; }
+  .receipt dl { font-size: 0.56rem; }
+  .venueList { display: block; }
+  .bandLabel { display: block; margin-bottom: 0.7rem; }
+  .venueList li { padding-left: 0; border: 0; }
+  .walkthrough { padding-block: 3.3rem; }
+  .steps { gap: 2rem; }
+  .step { display: block; }
+  .stepArt { height: 170px; }
+  .stepArt > div { width: 65%; }
+  .step h3 { margin-top: 0.9rem; font-size: 1.25rem; }
+  .step > p { font-size: 0.94rem; }
+  .pricing h2 br { display: block; }
+  .pricing h2 em::before { content: none; }
+  .footer { align-items: flex-start; }
+  .footer > div { flex-direction: column; align-items: flex-end; gap: 0.55rem; }
+}
+@media (max-width: 355px) {
+  .headerInner :global(.brand) { font-size: 1.3rem; }
+  .accountNav { gap: 0.65rem; }
+  .navButton svg { display: none; }
+}

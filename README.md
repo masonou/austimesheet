@@ -15,7 +15,9 @@ Open [localhost:3000](http://localhost:3000). Keep the existing `NEXT_PUBLIC_SUP
 
 | Route | What works |
 | --- | --- |
-| `/` | Email/password sign-in with Supabase Auth. The illustrated timesheet is labelled sample data. |
+| `/` | Public landing page with a demonstration, pricing information and a venue registration link. |
+| `/account/register` | Review pricing and request venue setup with a venue name and contact email. |
+| `/account/sign-in` | Email/password sign-in for staff and administrators. |
 | `/workspace` | Requires sign-in. Opens a sole membership directly, offers a choice for multiple memberships, or shows access instructions for an unassigned account. |
 | `/workspace/[org]/employee` | Real, read-only weekly sessions for the signed-in employee, with clock times, notes, review state and a weekly total. |
 | `/workspace/[org]/admin` | Workplace sessions, weekly navigation, employee filtering, a staff directory with PIN management, and kiosk status and revocation. |
@@ -25,6 +27,28 @@ Open [localhost:3000](http://localhost:3000). Keep the existing `NEXT_PUBLIC_SUP
 The weekly window runs from local Monday midnight up to the following Monday. Each session shows its full elapsed duration using whole clock minutes: seconds and fractions are discarded from both clock-in and clock-out before calculating hours. For example, 07:00:59–13:30:59 counts as 07:00–13:30, or 6h 30m. This applies to existing records too. Weekly totals count only the portion of completed sessions inside that week, including over midnight and daylight-saving transitions. Open sessions appear as open and accrue no displayed total until closed.
 
 Open **Filter by employee** on the weekly timesheet or the **Employee** field in **Add session** to see the active employees. Type part of a name to narrow the list, then click a match or select it with the arrow keys and **Enter**. On the weekly timesheet, choose **Filter** to apply the selection. Choose **All employees** and apply the filter to see every session for the week, including historical sessions for archived employees.
+
+## Venue registration enquiries
+
+The landing page and enquiry form read their monthly and annual AUD prices from [the venue plan](src/lib/venue-plan.ts).
+
+Apply [the venue enquiry migration](supabase/migrations/20261129000100_venue_enquiries.sql) before opening registration. The form uses the existing server-side Supabase configuration. Each submission goes into a private inbox. The database accepts five new enquiries per network per hour on Vercel. Other hosts share one rate limit. Retries for the same pending venue and email produce one entry.
+
+As the database owner, open Supabase SQL Editor to review outstanding requests.
+
+```sql
+select id, received_at, venue_name, contact_email
+from timesheet_private.venue_enquiries
+where handled_at is null
+order by received_at;
+```
+
+Email the venue contact to arrange setup and their choice of monthly or annual billing. After confirming the owner’s email, follow steps 4 and 5 of the [initial administrator and workplace setup](#initial-phase-1-setup-for-an-empty-project). Mark the enquiry handled using its ID.
+
+```sql
+update timesheet_private.venue_enquiries set handled_at = now()
+where id = 'REPLACE_WITH_ENQUIRY_UUID' and handled_at is null;
+```
 
 ## Phase 3C reporting
 
@@ -118,7 +142,7 @@ SHIFTBOOK_KIOSK_ORIGIN=http://127.0.0.1:3000
 ```
 
 1. Apply the migration and start `npm run dev`. If using another port, set both origins to that port and start Next with `npm run dev -- --port PORT`, substituting the port number.
-2. Open `http://localhost:3000`, sign in as an administrator, and select **Kiosks → Open Kiosk**. A second tab opens the exact restaurant URL, for example `http://127.0.0.1:3000/wattle-lane-cafe`.
+2. Open `http://localhost:3000/account/sign-in`, sign in as an administrator, and select **Kiosks → Open Kiosk**. A second tab opens the exact restaurant URL, for example `http://127.0.0.1:3000/wattle-lane-cafe`.
 3. Enter the administrator credentials, name the device and select **Activate Kiosk**. Leave the PIN screen open and continue using the dashboard in the first tab. A closed kiosk tab resumes when reopened in the same browser profile.
 
 The old main-host `/kiosk` URL has been retired. On rollout, activate each existing tablet once at its new restaurant URL and update its bookmark. Host-only cookies stay on the hostname where they were issued. Revoke the superseded registration from **Kiosks** after confirming the replacement device. Its historical attendance stays intact.

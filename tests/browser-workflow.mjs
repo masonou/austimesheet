@@ -36,6 +36,7 @@ try {
   const port = socket.address().port;
   await new Promise((r) => socket.close(r));
   const base = "http://localhost:" + port;
+  const signInUrl = base + "/account/sign-in";
   const kioskOrigin = "http://127.0.0.1:" + port;
   const kioskUrl = kioskOrigin + "/test-cafe";
   next = spawn(
@@ -80,7 +81,7 @@ try {
         : undefined),
   });
   async function login(page, email, password = fixture.password) {
-    await page.goto(base);
+    await page.goto(signInUrl);
     await page.getByLabel("Work email").fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -91,6 +92,21 @@ try {
   const employee = await browser.newPage();
   let kiosk;
   await admin.goto(base);
+  await admin.locator("figure img").evaluate((image) => image.decode());
+  await admin.getByRole("link", { name: "Pricing", exact: true }).click();
+  await admin.locator("#pricing").getByRole("link", { name: "Register your venue" }).click();
+  await admin.waitForURL("**/account/register");
+  await admin.getByLabel("Venue name").fill("Sample Café");
+  await admin.getByLabel("Contact email").fill("owner@example.test");
+  await admin.getByRole("button", { name: "Send venue request" }).click();
+  await admin.getByRole("heading", { name: "Request received." }).waitFor();
+  await admin.getByRole("link", { name: "Explore the sample workspace" }).click();
+  await admin.waitForURL("**/preview/admin");
+  await employee.goto(base + "/workspace");
+  await employee.waitForURL(signInUrl);
+  await admin.goto(base);
+  await admin.getByRole("link", { name: /^(sign|log) in$/i }).first().click();
+  await admin.waitForURL(signInUrl);
   await admin.getByLabel("Work email").fill(fixture.adminEmail);
   await admin
     .getByLabel("Password", { exact: true })
@@ -585,7 +601,7 @@ try {
   await admin.getByRole("button", { name: "Reveal PIN" }).click();
   await admin.getByRole("button", { name: "Hide PIN" }).waitFor();
   assert.equal(await admin.locator(".issued-pin").innerText(), "009542");
-  await recipient.goto(base);
+  await recipient.goto(signInUrl);
   await recipient.getByLabel("Work email").fill(address);
   await recipient.getByLabel("Password", { exact: true }).fill(firstPassword);
   await recipient.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -594,7 +610,7 @@ try {
       exact: true,
     })
     .waitFor();
-  await recipient.goto(base);
+  await recipient.goto(signInUrl);
   await recipient.getByLabel("Work email").fill(address);
   await recipient.getByLabel("Password", { exact: true }).fill("009542");
   await recipient.getByRole("button", { name: "Sign in", exact: true }).click();

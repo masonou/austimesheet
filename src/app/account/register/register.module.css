@@ -1,0 +1,79 @@
+.page {
+  min-height: 100svh;
+  background: #f6f6ef;
+}
+.main {
+  width: min(100% - 2.25rem, 34rem);
+  margin-inline: auto;
+  padding: clamp(2rem, 7vh, 5rem) 0 4rem;
+}
+.back, .demo {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  color: var(--primary);
+  font-weight: 600;
+}
+.back {
+  min-height: 44px;
+  margin-bottom: .8rem;
+  font-size: .9rem;
+}
+.back:hover, .demo:hover { text-decoration: underline; }
+.card {
+  border: 1px solid #d5ddcf;
+  border-radius: 1.3rem;
+  background: #fffefa;
+  padding: clamp(1.4rem, 5.8vw, 3rem);
+}
+.card h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 500;
+  font-size: clamp(2.35rem, 6vw, 3.4rem);
+  letter-spacing: -.055em;
+  line-height: 1.05;
+}
+.intro {
+  margin: 1.1rem 0 2rem;
+  color: #47594e;
+  font-size: 1.05rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.form {
+  display: grid;
+  gap: 1.25rem;
+}
+.price {
+  display: grid;
+  gap: .15rem;
+  padding: .85rem 1.1rem;
+  margin: -.45rem 0 1.7rem;
+  border-radius: .6rem;
+  background: #ecf1e4;
+  color: #2a4839;
+  font-size: .95rem;
+}
+.form label {
+  display: block;
+  margin-bottom: .4rem;
+  font-weight: 600;
+  font-size: .94rem;
+}
+.form button, .check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.form button {
+  gap: .7rem;
+  margin-top: .35rem;
+}
+.check {
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 1.4rem;
+  border-radius: 50%;
+  color: #244e36;
+  background: #dce8b9;
+}
