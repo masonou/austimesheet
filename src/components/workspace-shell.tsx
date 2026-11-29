@@ -40,7 +40,7 @@ export function WorkspaceShell({
           {sample ? (
             <>
               <span className="sample-tag">
-                <FlaskConical size={14} /> Sample data
+                <FlaskConical size={14} /> Demo · Refresh to reset
               </span>
               <Link href="/account/sign-in">Sign in</Link>
             </>
@@ -85,7 +85,7 @@ export function WorkspaceShell({
                 <Users size={18} /> Employees
               </Link>
             )}
-            {role === "admin" && !sample && (
+            {role === "admin" && (
               <Link
                 href={base + "?view=kiosks"}
                 aria-current={kiosks ? "page" : undefined}
@@ -93,7 +93,7 @@ export function WorkspaceShell({
                 <Monitor size={18} /> Kiosks
               </Link>
             )}
-            {role === "admin" && !sample && (
+            {role === "admin" && (
               <Link
                 href={base + "/reports"}
                 aria-current={reports ? "page" : undefined}

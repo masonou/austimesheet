@@ -1,7 +1,9 @@
 "use client";
+import { useWorkspaceCommands } from "./workspace-commands";
 
+import Link from "next/link";
 import { useState } from "react";
-import { revokeDevice, renameDevice } from "@/app/workspace/kiosk-actions";
+
 
 export type Device = {
   id: string;
@@ -25,6 +27,7 @@ export function KioskAdmin({
   zone: string;
   asOf: number;
 }) {
+  const { revokeDevice, renameDevice } = useWorkspaceCommands();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -51,14 +54,14 @@ export function KioskAdmin({
       </p>
       <h1>Kiosks</h1>
       <p className="lead">
-        <a
+        <Link
           className="quiet-link"
           href={kioskUrl}
-          target="_blank"
+          target={org === "demo" ? undefined : "_blank"}
           rel="noopener noreferrer"
         >
-          Open Kiosk ↗
-        </a>
+          Open Kiosk {org === "demo" ? "→" : "↗"}
+        </Link>
       </p>
       {message && (
         <p className="device-section" role="status">

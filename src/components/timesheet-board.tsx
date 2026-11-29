@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { SessionDialog, sessionStatus } from "./session-dialog";
+import Form from "next/form";
+import { adminPath } from "./workspace-commands";
 import Link from "next/link";
 import { AddEmployee } from "./add-employee";
 import { EmployeePicker } from "./employee-picker";
@@ -107,7 +109,7 @@ function DirectoryRow({ person, org }: { person: Staff; org?: string }) {
       {org ? (
         <Link
           className="employee-link"
-          href={"/workspace/" + org + "/admin?view=staff&person=" + person.id}
+          href={adminPath(org) + "?view=staff&person=" + person.id}
         >
           <Person name={person.display_name} />
         </Link>
@@ -134,7 +136,7 @@ function TimesheetEmployeeFilter({
 }) {
   const [employee, setEmployee] = useState(selected);
   return (
-    <form className="filter" action={base}>
+    <Form className="filter" action={base}>
       <input type="hidden" name="week" value={week} />
       <input type="hidden" name="employee" value={employee} />
       <EmployeePicker
@@ -145,7 +147,7 @@ function TimesheetEmployeeFilter({
         allowAll
       />
       <button>Filter</button>
-    </form>
+    </Form>
   );
 }
 

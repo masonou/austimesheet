@@ -73,14 +73,20 @@ export function KioskScreen() {
   );
 }
 
-function KioskAuthorisation({
+export function KioskAuthorisation({
   mode,
   reason,
   cancel,
+  authorise = authoriseKiosk,
+  onSuccess = reloadKiosk,
+  demoCredentials,
 }: {
   mode: "activate" | "exit";
   reason?: string;
   cancel?: () => void;
+  authorise?: typeof authoriseKiosk;
+  onSuccess?: () => void;
+  demoCredentials?: { email: string; password: string };
 }) {
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
@@ -91,9 +97,9 @@ function KioskAuthorisation({
     setBusy(true);
     setMessage("");
     try {
-      const r = await authoriseKiosk(mode, fields);
+      const r = await authorise(mode, fields);
       if (r.error) setMessage(r.error);
-      else window.location.reload();
+      else onSuccess();
     } catch {
       setMessage("Connection interrupted. Refresh to check the kiosk status.");
     } finally {
@@ -116,11 +122,11 @@ function KioskAuthorisation({
       >
         <label>
           Admin email
-          <Input type="email" name="email" autoComplete="off" required />
+          <Input type="email" defaultValue={demoCredentials?.email} name="email" autoComplete="off" required />
         </label>
         <label>
           Password
-          <Input type="password" name="password" autoComplete="off" required />
+          <Input type="password" defaultValue={demoCredentials?.password} name="password" autoComplete="off" required />
         </label>
         {mode === "activate" && (
           <label>
@@ -151,12 +157,23 @@ function KioskAuthorisation({
   );
 }
 
-function Clock({
+const systemClock = () => new Date();
+const reloadKiosk = () => window.location.reload();
+
+export function Clock({
   context,
+  record = clockWithPin,
+  checkReceipt = checkClockResult,
+  clock = systemClock,
+  restart = reloadKiosk,
 }: {
+  record?: typeof clockWithPin;
+  checkReceipt?: typeof checkClockResult;
+  clock?: () => Date;
+  restart?: () => void;
   context: Extract<Connection, { status: "active" }>;
 }) {
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(clock);
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const [lookup, setLookup] = useState("");
@@ -164,14 +181,14 @@ function Clock({
   const requestId = useRef("");
   const running = useRef(false);
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
+    const id = setInterval(() => setNow(clock()), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [clock]);
   useEffect(() => {
     if (result?.status !== "recorded") return;
-    const t = setTimeout(() => location.reload(), 3000);
+    const t = setTimeout(restart, 3000);
     return () => clearTimeout(t);
-  }, [result]);
+  }, [result, restart]);
   const format = (time: Date, options: Intl.DateTimeFormatOptions) =>
     time.toLocaleString("en-AU", { timeZone: context.zone, ...options });
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -188,7 +205,7 @@ function Clock({
     setBusy(true);
     form.reset();
     try {
-      setResult(await clockWithPin(pin, submitted.current, requestId.current));
+      setResult(await record(pin, submitted.current, requestId.current));
     } catch {
       setResult({ status: "uncertain" });
     } finally {
@@ -199,7 +216,7 @@ function Clock({
   async function check() {
     setBusy(true);
     try {
-      const r = await checkClockResult(submitted.current, requestId.current);
+      const r = await checkReceipt(submitted.current, requestId.current);
       if (r) setResult(r);
       else
         setLookup(
@@ -243,7 +260,7 @@ function Clock({
               Check recorded result
             </Button>
             <p>{lookup}</p>
-            <button className="quiet-link" onClick={() => location.reload()}>
+            <button className="quiet-link" onClick={restart}>
               Return to PIN entry
             </button>
           </>
@@ -255,7 +272,7 @@ function Clock({
                 ? result.message
                 : "Too many incorrect PINs. Try again in ten minutes."}
             </p>
-            <Button onClick={() => location.reload()}>Refresh kiosk</Button>
+            <Button onClick={restart}>Refresh kiosk</Button>
           </>
         ) : (
           <form method="post" onSubmit={submit} className="kiosk-form">

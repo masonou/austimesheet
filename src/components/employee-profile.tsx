@@ -1,22 +1,16 @@
 "use client";
+import { useWorkspaceCommands, adminPath } from "./workspace-commands";
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import {
-  assignPin,
-  revealPin,
-  renameEmployee,
-} from "@/app/workspace/kiosk-actions";
+
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 
 import type { IssuedCredentials } from "@/lib/employee-login";
 import { useIssuedPassword } from "./issued-password";
 import { PinChoice } from "./pin-choice";
-import {
-  manageLogin,
-  setEmployeeActive,
-} from "@/app/workspace/employee-actions";
+
 
 type Profile = {
   accountStatus: string;
@@ -34,6 +28,7 @@ export function EmployeeProfile({
   org: string;
   profile: Profile;
 }) {
+  const { assignPin, revealPin, renameEmployee, manageLogin, setEmployeeActive } = useWorkspaceCommands();
   const { showPassword, notice } = useIssuedPassword();
   const [editor, setEditor] = useState<
     "name" | "pin" | "login" | "reset" | "status" | null
@@ -133,7 +128,7 @@ export function EmployeeProfile({
     <>
       <Link
         className="quiet-link"
-        href={"/workspace/" + org + "/admin?view=staff"}
+        href={adminPath(org) + "?view=staff"}
       >
         Back to employees
       </Link>
@@ -231,7 +226,7 @@ export function EmployeeProfile({
         <div className="profile-line">
           <Link
             className="quiet-link"
-            href={"/workspace/" + org + "/admin?employee=" + p.id}
+            href={adminPath(org) + "?employee=" + p.id}
           >
             View timesheets
           </Link>

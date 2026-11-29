@@ -1,0 +1,56 @@
+"use client";
+
+import { StaffList, TimesheetBoard } from "@/components/timesheet-board";
+import { EmployeeProfile } from "@/components/employee-profile";
+import { WorkspaceShell } from "@/components/workspace-shell";
+import { KioskAdmin } from "@/components/kiosk-admin";
+import { demoEmployeeId, demoName, demoZone } from "@/lib/demo-workspace";
+import { sampleWeek } from "@/lib/sample";
+import { getWeek } from "@/lib/timesheets";
+import { useDemo } from "./demo-provider";
+import { useState } from "react";
+
+export function DemoDashboard({ role, query }: {
+  role: "admin" | "employee";
+  query: Record<string, string | string[] | undefined>;
+}) {
+  const demo = useDemo();
+  const base = "/preview/" + role;
+  const directory = role === "admin" && query.view === "staff";
+  const kiosks = role === "admin" && query.view === "kiosks";
+  const week = getWeek(typeof query.week === "string" ? query.week : sampleWeek, demoZone);
+  const person = demo.staff.find(p => p.id === demoEmployeeId(String(query.person)));
+  const [employeeId, setEmployeeId] = useState(demo.staff[0].id);
+  const [loginError, setLoginError] = useState("");
+  const staff = role === "admin" ? demo.staff : demo.staff.filter(p => p.id === employeeId && p.active && p.email);
+  const sessions = demo.sessions.filter(s => staff.some(p => p.id === s.employee_id) &&
+    Date.parse(s.started_at) < Date.parse(week.end) && (!s.ended_at || Date.parse(s.ended_at) > Date.parse(week.start)))
+    .sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
+
+  return <WorkspaceShell name={demoName} {...{ role, base, directory, kiosks }} sample>
+    {role === "employee" && <details className="panel device-section">
+      <summary>Employee preview · {staff[0]?.display_name ?? "Access inactive"}</summary>
+      <form className="kiosk-form" onSubmit={event => {
+        event.preventDefault();
+        const fields = new FormData(event.currentTarget);
+        const employee = demo.staff.find(p => p.active && p.email && p.email === String(fields.get("email")).trim().toLowerCase() && p.password === fields.get("password"));
+        if (!employee) { setLoginError("Check the demo employee credentials and active status."); return; }
+        setEmployeeId(employee.id); setLoginError(""); event.currentTarget.reset();
+      }}>
+        <p>Try credentials issued from an employee’s demo profile.</p>
+        <label>Demo employee email<input name="email" type="email" required /></label>
+        <label>Demo dashboard password<input name="password" type="password" autoComplete="off" required /></label>
+        <button className="button">Switch employee</button>
+        {loginError && <p role="alert">{loginError}</p>}
+      </form>
+    </details>}
+    {kiosks ? <KioskAdmin org="demo" devices={demo.devices} kioskUrl="/preview/kiosk" zone={demoZone} asOf={demo.now().getTime()} /> :
+      directory && person ? <EmployeeProfile key={person.id} org="demo" profile={{
+        id: person.id, active: person.active, name: person.display_name, email: person.email,
+        accountStatus: person.email ? "Linked" : "Kiosk only", pinStatus: "assigned", canManageLogin: true,
+      }} /> :
+      directory ? <StaffList org="demo" staff={demo.staff} /> :
+      <TimesheetBoard {...{ role, base, staff, sessions, week }} zone={demoZone}
+        org={role === "admin" ? "demo" : undefined} employee={typeof query.employee === "string" ? demoEmployeeId(query.employee) : undefined} />}
+  </WorkspaceShell>;
+}

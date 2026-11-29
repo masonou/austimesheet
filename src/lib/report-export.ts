@@ -147,9 +147,10 @@ function csvCell(value: string) {
 export function reportCsv(report: Report, kind: "detail" | "summary") {
   const rows: string[] = [];
   let bytes = 3;
+  const encoder = new TextEncoder();
   function add(cells: string[]) {
     const row = cells.map(csvCell).join(",") + "\r\n";
-    bytes += Buffer.byteLength(row);
+    bytes += encoder.encode(row).byteLength;
     if (bytes > 12 * 1024 * 1024)
       throw new ReportInputError(
         "CSV exceeds 12 MiB. Choose fewer employees or a shorter period.",

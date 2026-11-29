@@ -1,14 +1,16 @@
 "use client";
+import { useWorkspaceCommands, adminPath } from "./workspace-commands";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { createEmployee } from "@/app/workspace/employee-actions";
+
 import { useIssuedPassword } from "./issued-password";
 import { PinChoice } from "./pin-choice";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
 export function AddEmployee({ org }: { org: string }) {
+  const { createEmployee } = useWorkspaceCommands();
   const { showPassword, notice } = useIssuedPassword();
   const dialog = useRef<HTMLDialogElement>(null);
   const [id, setId] = useState(""),
@@ -37,7 +39,7 @@ export function AddEmployee({ org }: { org: string }) {
           {added.message}{" "}
           <Link
             className="quiet-link"
-            href={"/workspace/" + org + "/admin?view=staff&person=" + added.id}
+            href={adminPath(org) + "?view=staff&person=" + added.id}
           >
             Open profile
           </Link>

@@ -1,4 +1,5 @@
 "use client";
+import { useWorkspaceCommands } from "./workspace-commands";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -16,12 +17,7 @@ import {
   type Session,
   type Staff,
 } from "@/lib/timesheets";
-import {
-  changeSession,
-  sessionHistory,
-  type SessionChange,
-  type HistoryEntry,
-} from "@/app/workspace/session-actions";
+import type { SessionChange, HistoryEntry } from "@/app/workspace/session-actions";
 
 export function sessionStatus(s: Session) {
   return s.voided_at
@@ -215,6 +211,7 @@ export function SessionDialog({
   const [session, setSession] = useState(initialSession);
   const [feedback, setFeedback] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
+  const { changeSession, sessionHistory } = useWorkspaceCommands();
   const router = useRouter();
   useEffect(() => {
     const node = dialog.current!;
