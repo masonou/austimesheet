@@ -302,6 +302,13 @@ h2 {
 .button:hover {
   background: #173e32;
 }
+.button.button-secondary {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+.button.button-secondary:hover {
+  background: var(--border);
+}
 .login-form .button {
   margin-top: 0.9rem;
 }

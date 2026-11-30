@@ -3,7 +3,8 @@ import { useWorkspaceCommands } from "./workspace-commands";
 
 import Link from "next/link";
 import { useState } from "react";
-
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
 
 export type Device = {
   id: string;
@@ -88,6 +89,7 @@ export function KioskAdmin({
               <div>
                 {editing === d.id ? (
                   <form
+                    className="kiosk-form"
                     action={async (fields) => {
                       setBusy(true);
                       try {
@@ -107,21 +109,24 @@ export function KioskAdmin({
                       }
                     }}
                   >
-                    <input
+                    <Input
                       name="name"
                       aria-label="Device name"
                       defaultValue={d.name}
                       maxLength={80}
                       required
                     />
-                    <button disabled={busy}>Save name</button>
-                    <button
-                      type="button"
-                      onClick={() => setEditing("")}
-                      disabled={busy}
-                    >
-                      Cancel
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="submit" disabled={busy}>Save name</Button>
+                      <Button
+                        className="button-secondary"
+                        type="button"
+                        onClick={() => setEditing("")}
+                        disabled={busy}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
                   </form>
                 ) : (
                   <>
