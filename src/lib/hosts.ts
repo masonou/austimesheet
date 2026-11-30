@@ -33,11 +33,26 @@ export function expectedHost(
   surface: Surface,
   action = false,
 ) {
-  const expected = origins()[surface];
+  const expected = requestOrigin(headers, surface);
   return (
-    headers.get("host")?.toLowerCase() === expected.host &&
+    expected !== null &&
     (!action || headers.get("origin") === expected.origin)
   );
+}
+
+export function requestOrigin(headers: Headers, surface: Surface) {
+  const configured = origins();
+  const host = headers.get("host")?.toLowerCase();
+  if (host === configured[surface].host) return configured[surface];
+  // The public app domain also works when the configured app is a deployment alias.
+  // The configured kiosk host always retains its separate routing.
+  if (
+    surface === "app" &&
+    host !== configured.kiosk.host &&
+    host === "www.shiftbook.com.au"
+  )
+    return new URL("https://www.shiftbook.com.au");
+  return null;
 }
 
 export function restaurantPath(path: string) {

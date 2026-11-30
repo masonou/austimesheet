@@ -151,7 +151,7 @@ The old main-host `/kiosk` URL has been retired. On rollout, activate each exist
 
 Add the app domain and kiosk subdomain to **Settings → Domains** on the same Vercel project, both assigned to the production deployment. Configure the DNS records shown by Vercel at your DNS provider and verify HTTPS for both names. Set `SHIFTBOOK_APP_ORIGIN=https://shiftbook.com` and `SHIFTBOOK_KIOSK_ORIGIN=https://kiosk.shiftbook.com` in the Production environment, substituting your actual domains, then redeploy. Keep both domains serving the app directly. A redirect from one to the other defeats the hostname split. [Vercel domain setup](https://vercel.com/docs/domains/working-with-domains/add-a-domain)
 
-Both origins must have different hostnames. The server accepts the configured Host and checks the exact Origin on actions. Other hostnames, including an unconfigured deployment alias, return 404. Configure a separate origin pair if you need a preview environment. Both hosts use the existing Supabase project and its settings below.
+Both origins must have different hostnames. The server accepts the configured Host and also accepts `www.shiftbook.com.au` for the main app, while preserving the configured kiosk host. Actions require the exact Origin of the host being used. The apex `shiftbook.com.au` can redirect to `www.shiftbook.com.au` in Vercel; keep the kiosk host serving directly. Other hostnames, including an unconfigured deployment alias, return 404. Configure a separate origin pair if you need a preview environment. Both hosts use the existing Supabase project and its settings below.
 
 | Variable | Value |
 | --- | --- |

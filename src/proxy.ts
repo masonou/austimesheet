@@ -2,13 +2,13 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseConfig } from "@/lib/supabase/config";
 
-import { origins, restaurantPath } from "@/lib/hosts";
+import { requestOrigin, restaurantPath } from "@/lib/hosts";
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  const { app, kiosk } = origins();
-  const host = request.headers.get("host")?.toLowerCase();
-  const origin = host === app.host ? app : host === kiosk.host ? kiosk : null;
+  const app = requestOrigin(request.headers, "app");
+  const kiosk = requestOrigin(request.headers, "kiosk");
+  const origin = app ?? kiosk;
   const deny = () =>
     new NextResponse("Page not found.", {
       status: 404,
