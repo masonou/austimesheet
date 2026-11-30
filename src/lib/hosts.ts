@@ -1,5 +1,10 @@
 type Surface = "app" | "kiosk";
 
+const productionOrigins = {
+  app: "https://www.shiftbook.com.au",
+  kiosk: "https://kiosk.shiftbook.com.au",
+};
+
 function configuredOrigin(value: string | undefined, fallback: string) {
   const url = new URL(value ?? fallback);
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
@@ -44,15 +49,26 @@ export function requestOrigin(headers: Headers, surface: Surface) {
   const configured = origins();
   const host = headers.get("host")?.toLowerCase();
   if (host === configured[surface].host) return configured[surface];
-  // The public app domain also works when the configured app is a deployment alias.
-  // The configured kiosk host always retains its separate routing.
-  if (
-    surface === "app" &&
-    host !== configured.kiosk.host &&
-    host === "www.shiftbook.com.au"
-  )
-    return new URL("https://www.shiftbook.com.au");
+  // Public domains work alongside configured deployment aliases. A configured
+  // host retains its surface even if it overlaps a public domain.
+  const other = surface === "app" ? "kiosk" : "app";
+  const production = new URL(productionOrigins[surface]);
+  if (host !== configured[other].host && host === production.host)
+    return production;
   return null;
+}
+
+export function linkedOrigins(headers: Headers) {
+  // Keep navigation within the public pair or the configured (Vercel/local) pair.
+  if (
+    requestOrigin(headers, "app")?.origin === productionOrigins.app ||
+    requestOrigin(headers, "kiosk")?.origin === productionOrigins.kiosk
+  )
+    return {
+      app: new URL(productionOrigins.app),
+      kiosk: new URL(productionOrigins.kiosk),
+    };
+  return origins();
 }
 
 export function restaurantPath(path: string) {

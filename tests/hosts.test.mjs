@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { expectedHost, requestOrigin } from "../src/lib/hosts.ts";
+import { expectedHost, linkedOrigins, requestOrigin } from "../src/lib/hosts.ts";
 
 function configure(t, app, kiosk) {
   const saved = process.env;
@@ -45,6 +45,54 @@ test("public app domain works alongside the deployment alias without changing ki
     const headers = new Headers({ host, "x-forwarded-host": "www.shiftbook.com.au" });
     assert(!expectedHost(headers, "app"));
     assert(!expectedHost(headers, "kiosk"));
+  }
+});
+
+test("public and configured Vercel kiosks accept only their own action origins", (t) => {
+  configure(t, "https://austimesheet.vercel.app", "https://existing-kiosk.vercel.app");
+  for (const host of ["kiosk.shiftbook.com.au", "existing-kiosk.vercel.app"]) {
+    const headers = new Headers({ host, origin: `https://${host}` });
+    assert(expectedHost(headers, "kiosk"));
+    assert(expectedHost(headers, "kiosk", true));
+    assert(!expectedHost(headers, "app"));
+    assert.equal(requestOrigin(headers, "kiosk")?.origin, `https://${host}`);
+    for (const origin of [
+      "https://www.shiftbook.com.au",
+      "https://austimesheet.vercel.app",
+      `http://${host}`,
+      host === "kiosk.shiftbook.com.au"
+        ? "https://existing-kiosk.vercel.app"
+        : "https://kiosk.shiftbook.com.au",
+    ]) {
+      headers.set("origin", origin);
+      assert(!expectedHost(headers, "kiosk", true));
+    }
+    headers.delete("origin");
+    assert(!expectedHost(headers, "kiosk", true));
+  }
+  for (const host of ["unconfigured.example", "kiosk.shiftbook.com.au.evil.test"]) {
+    assert(!expectedHost(new Headers({ host, "x-forwarded-host": "kiosk.shiftbook.com.au" }), "kiosk"));
+  }
+});
+
+test("kiosk and dashboard links stay within their public, Vercel or local domain pair", (t) => {
+  configure(t, "https://austimesheet.vercel.app", "https://existing-kiosk.vercel.app");
+  for (const [host, app, kiosk] of [
+    ["www.shiftbook.com.au", "https://www.shiftbook.com.au", "https://kiosk.shiftbook.com.au"],
+    ["kiosk.shiftbook.com.au", "https://www.shiftbook.com.au", "https://kiosk.shiftbook.com.au"],
+    ["austimesheet.vercel.app", "https://austimesheet.vercel.app", "https://existing-kiosk.vercel.app"],
+    ["existing-kiosk.vercel.app", "https://austimesheet.vercel.app", "https://existing-kiosk.vercel.app"],
+  ]) {
+    const pair = linkedOrigins(new Headers({ host }));
+    assert.equal(new URL("/test-cafe", pair.kiosk).href, kiosk + "/test-cafe");
+    assert.equal(new URL("/workspace", pair.app).href, app + "/workspace");
+  }
+  process.env.SHIFTBOOK_APP_ORIGIN = "http://localhost:3000";
+  process.env.SHIFTBOOK_KIOSK_ORIGIN = "http://127.0.0.1:3000";
+  for (const host of ["localhost:3000", "127.0.0.1:3000"]) {
+    const pair = linkedOrigins(new Headers({ host }));
+    assert.equal(pair.app.origin, "http://localhost:3000");
+    assert.equal(pair.kiosk.origin, "http://127.0.0.1:3000");
   }
 });
 

@@ -175,6 +175,10 @@ try {
   await link.click();
   kiosk = await opened;
   await kiosk.getByText("Test café", { exact: true }).waitFor();
+  assert.equal(
+    await kiosk.getByRole("link", { name: "Return to dashboard" }).getAttribute("href"),
+    base + "/workspace",
+  );
   async function credentials(
     page,
     email = fixture.adminEmail,
@@ -211,6 +215,10 @@ try {
       c.name.includes("shiftbook-kiosk"),
     ),
   );
+  await kiosk.getByRole("link", { name: "Return to dashboard" }).click();
+  await kiosk.waitForURL("**/workspace/**");
+  await kiosk.goto(kioskUrl);
+  await kiosk.getByLabel("Enter your PIN").waitFor();
   const adminUrl = admin.url();
   await admin.reload();
   await admin.getByRole("button", { name: "Revoke access" }).waitFor();

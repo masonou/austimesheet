@@ -6,7 +6,8 @@ import { readPages, readRecords } from "@/lib/records";
 import { KioskAdmin, type Device } from "@/components/kiosk-admin";
 import { EmployeeProfile } from "@/components/employee-profile";
 import { validUuid } from "@/lib/kiosk/server";
-import { origins } from "@/lib/hosts";
+import { linkedOrigins } from "@/lib/hosts";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
 export default async function Dashboard({
@@ -59,7 +60,10 @@ export default async function Dashboard({
       <WorkspaceShell {...{ name, role, base }} kiosks>
         <KioskAdmin
           kioskUrl={
-            new URL("/" + membership.organisations.slug, origins().kiosk).href
+            new URL(
+              "/" + membership.organisations.slug,
+              linkedOrigins(await headers()).kiosk,
+            ).href
           }
           org={route.org}
           devices={devices}
