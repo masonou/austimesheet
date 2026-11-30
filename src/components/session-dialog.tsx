@@ -487,6 +487,7 @@ export function SessionDialog({
               <label>
                 Note
                 <textarea
+                  aria-label="Note"
                   rows={2}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}

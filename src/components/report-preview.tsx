@@ -3,9 +3,11 @@ import { decimalHours, type Report } from "@/lib/reports";
 export function ReportPreview({
   report,
   path,
+  exportControls,
 }: {
   report: Report;
   path: string;
+  exportControls?: React.ReactNode;
 }) {
   const { filters, hours, completed, pending, people } = report;
   // Pin relative presets to the preview's resolved dates even if Monday passes before download.
@@ -33,7 +35,7 @@ export function ReportPreview({
           </h2>
           <small>{filters.zone} · Decimal hours</small>
         </div>
-        <div className="account">
+        {exportControls ?? <div className="account">
           <a className="button" href={download + "&format=xlsx"}>
             Export Excel
           </a>
@@ -43,7 +45,7 @@ export function ReportPreview({
           <a className="quiet-link" href={download + "&format=summary"}>
             Employee summary CSV
           </a>
-        </div>
+        </div>}
       </header>
       {pending > 0 && (
         <p className="report-warning" role="status">

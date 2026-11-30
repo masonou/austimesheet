@@ -1,3 +1,4 @@
+import { verifyDemo } from "./demo-workflow.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -102,6 +103,7 @@ try {
   await admin.getByRole("heading", { name: "Request received." }).waitFor();
   await admin.getByRole("link", { name: "Explore the sample workspace" }).click();
   await admin.waitForURL("**/preview/admin");
+  await verifyDemo(admin);
   await employee.goto(base + "/workspace");
   await employee.waitForURL(signInUrl);
   await admin.goto(base);
