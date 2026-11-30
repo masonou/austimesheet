@@ -116,8 +116,10 @@ export function createDemoWorkspace() {
       if (!label.trim()) return { error: "Enter a kiosk name." };
       devices.find(d => d.id === id)!.name = label.trim(); changed(); return { error: "" };
     },
-    async revokeDevice(_, id) {
-      devices.find(d => d.id === id)!.revoked_at = now().toISOString(); changed(); return { error: "" };
+    async deleteDevice(_, id) {
+      const index = devices.findIndex(d => d.id === id);
+      if (index !== -1) devices.splice(index, 1);
+      changed(); return { error: "" };
     },
   };
   const activeDevice = () => devices.find(d => !d.revoked_at);

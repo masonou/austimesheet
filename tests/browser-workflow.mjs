@@ -221,7 +221,7 @@ try {
   await kiosk.getByLabel("Enter your PIN").waitFor();
   const adminUrl = admin.url();
   await admin.reload();
-  await admin.getByRole("button", { name: "Revoke access" }).waitFor();
+  await admin.getByRole("button", { name: "Delete kiosk" }).waitFor();
   await admin.getByRole("button", { name: "Rename", exact: true }).click();
   await admin.getByLabel("Device name").fill("Front desk");
   await admin.getByRole("button", { name: "Save name" }).click();
@@ -290,16 +290,17 @@ try {
     0,
   );
   await kiosk.getByLabel("Enter your PIN").waitFor();
-  await admin.getByRole("button", { name: "Revoke access" }).click();
-  await admin.getByRole("button", { name: "Confirm revocation" }).click();
-  await admin.getByText("Kiosk access revoked.").waitFor();
+  await admin.getByRole("button", { name: "Delete kiosk" }).click();
+  await admin.getByRole("button", { name: "Confirm deletion" }).click();
+  await admin.getByText("Kiosk deleted.").waitFor();
   await clock();
   await kiosk
     .getByRole("alert")
     .filter({ hasText: "access has ended" })
     .waitFor();
+  await admin.getByText("No registered kiosks yet.").waitFor();
   await kiosk.reload();
-  await kiosk.getByText(/revoked or expired/).waitFor();
+  await kiosk.getByRole("button", { name: "Activate Kiosk" }).waitFor();
   await credentials(kiosk);
   await kiosk.getByRole("button", { name: "Activate Kiosk" }).click();
   await kiosk.getByRole("button", { name: "Exit Kiosk" }).click();
@@ -311,6 +312,9 @@ try {
   await kiosk.getByRole("button", { name: "Activate Kiosk" }).waitFor();
   await admin.reload();
   await admin.getByText(/^Revoked/).waitFor();
+  await admin.getByRole("button", { name: "Delete kiosk" }).click();
+  await admin.getByRole("button", { name: "Confirm deletion" }).click();
+  await admin.getByText("No registered kiosks yet.").waitFor();
   const historical = "?week=2025-11-17";
   const timesheetsUrl = base + "/workspace/" + fixture.org + "/admin";
   const employeeFilter = admin.getByRole("combobox", { name: "Filter by employee" });

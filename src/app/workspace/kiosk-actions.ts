@@ -96,15 +96,15 @@ export async function renameEmployee(
   return { error: "" };
 }
 
-export async function revokeDevice(org: string, device: string) {
+export async function deleteDevice(org: string, device: string) {
   if (!(await sameOrigin()) || !validUuid(org) || !validUuid(device))
     return { error: "Request unavailable." };
   const { client } = await requireWorkspace(org, "admin");
-  const { error } = await client.rpc("revoke_kiosk", { org, device });
+  const { error } = await client.rpc("delete_kiosk", { org, device });
   if (error)
     return {
       error:
-        "Revocation could not be confirmed. Refresh the list before retrying.",
+        "Deletion could not be confirmed. Refresh the list before retrying.",
     };
   revalidatePath("/workspace/" + org + "/admin");
   return { error: "" };

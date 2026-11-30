@@ -129,6 +129,7 @@ export async function browserFixture() {
     exit_workplace_kiosk: ["browser_digest"],
     rename_kiosk: ["org", "device", "label"],
     revoke_kiosk: ["org", "device"],
+    delete_kiosk: ["org", "device"],
     kiosk_context: ["credential_digest"],
     kiosk_heartbeat: ["credential_digest", "successor"],
     clock_with_pin: [

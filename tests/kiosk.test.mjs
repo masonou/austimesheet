@@ -167,6 +167,7 @@ test("employee and foreign administrator cannot access profiles, PINs or kiosk m
         [f.org, request.digest],
       ],
       ["revoke_kiosk($1,$2)", [f.org, randomUUID()]],
+      ["delete_kiosk($1,$2)", [f.org, randomUUID()]],
     ])
       await assert.rejects(rpc("authenticated", actor, sql, args), {
         code: "42501",
@@ -361,6 +362,51 @@ test("rotation is recoverable across a lost response and revocation stops both c
   for (const dev of [p, next]) {
     assert.equal((await heartbeat(dev)).status, "retired");
     assert.equal((await clock(dev, v)).status, "unauthorised");
+  }
+});
+
+test("deleting a kiosk removes credentials and receipts, preserves shifts and blocks old credentials", async () => {
+  const f = await workplace(db), other = await workplace(db);
+  const p = await paired(f), keep = await paired(other), v = await assign(f);
+  const device = (await db.query("select id from kiosk_devices where organisation_id=$1", [f.org])).rows[0].id;
+  const challenge = (await heartbeat(p)).challenge, submission = randomUUID();
+  assert.equal((await clock(p, v, challenge, submission)).action, "in");
+  await db.query("update work_sessions set started_at=now()-interval '1 hour' where organisation_id=$1", [f.org]);
+  assert.equal((await clock(p, v)).action, "out");
+  const before = (await db.query("select * from work_sessions where organisation_id=$1", [f.org])).rows[0];
+  assert.equal(before.clock_in_device_id, device);
+  assert.equal(before.clock_out_device_id, device);
+  for (const actor of [f.worker, other.admin]) {
+    await assert.rejects(rpc("authenticated", actor, "delete_kiosk($1,$2)", [f.org, device]), { code: "42501" });
+  }
+  // A foreign device ID must never be deleted by an admin of another workplace.
+  await admin(other, "delete_kiosk($1,$2)", [other.org, device]);
+  assert(await service("kiosk_context($1)", [p.digest]));
+  await assert.rejects(rpc("anon", null, "delete_kiosk($1,$2)", [f.org, device]), { code: "42501" });
+  await assert.rejects(service("delete_kiosk($1,$2)", [f.org, device]), { code: "42501" });
+  await admin(f, "delete_kiosk($1,$2)", [f.org, device]);
+  await admin(f, "delete_kiosk($1,$2)", [f.org, device]); // Safe retry after a lost reply.
+  for (const table of ["public.kiosk_devices", "timesheet_private.kiosk_credentials", "timesheet_private.attendance_receipts"]) {
+    const column = table === "public.kiosk_devices" ? "id" : "device_id";
+    assert.equal((await db.query(`select count(*)::int as n from ${table} where ${column}=$1`, [device])).rows[0].n, 0);
+  }
+  const after = (await db.query("select * from work_sessions where id=$1", [before.id])).rows[0];
+  assert.deepEqual(after, { ...before, clock_in_device_id: null, clock_out_device_id: null, revision: before.revision + 1 });
+  assert.equal(await service("kiosk_context($1)", [p.digest]), null);
+  assert.equal((await clock(p, v)).status, "unauthorised");
+  assert.equal(await receipt(p, challenge, submission), null);
+  assert.equal((await heartbeat(keep)).status, "active");
+});
+
+test("expired and revoked kiosks can also be permanently deleted", async () => {
+  for (const state of ["expired", "revoked"]) {
+    const f = await workplace(db), p = await paired(f);
+    const device = (await db.query("select id from kiosk_devices where organisation_id=$1", [f.org])).rows[0].id;
+    if (state === "revoked") await admin(f, "revoke_kiosk($1,$2)", [f.org, device]);
+    else await db.query("update kiosk_devices set expires_at=now()-interval '1 second' where id=$1", [device]);
+    await admin(f, "delete_kiosk($1,$2)", [f.org, device]);
+    assert.equal((await db.query("select count(*)::int as n from kiosk_devices where id=$1", [device])).rows[0].n, 0);
+    assert.equal(await service("kiosk_context($1)", [p.digest]), null);
   }
 });
 

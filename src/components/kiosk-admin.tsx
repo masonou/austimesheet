@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import styles from "./kiosk-admin.module.css";
 
 export type Device = {
   id: string;
@@ -28,21 +29,21 @@ export function KioskAdmin({
   zone: string;
   asOf: number;
 }) {
-  const { revokeDevice, renameDevice } = useWorkspaceCommands();
+  const { deleteDevice, renameDevice } = useWorkspaceCommands();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [confirm, setConfirm] = useState("");
 
   const [editing, setEditing] = useState("");
 
-  async function revoke(id: string) {
+  async function remove(id: string) {
     setBusy(true);
     setMessage("");
     try {
-      const result = await revokeDevice(org, id);
-      setMessage(result.error || "Kiosk access revoked.");
+      const result = await deleteDevice(org, id);
+      setMessage(result.error || "Kiosk deleted.");
     } catch {
-      setMessage("Revocation could not be confirmed. Refresh the kiosk list.");
+      setMessage("Deletion could not be confirmed. Refresh the kiosk list.");
     } finally {
       setBusy(false);
       setConfirm("");
@@ -151,25 +152,27 @@ export function KioskAdmin({
                   {!d.last_seen_at && " · Awaiting device check-in"}
                 </p>
               </div>
-              {active &&
-                (confirm === d.id ? (
-                  <div className="account">
-                    <button disabled={busy} onClick={() => revoke(d.id)}>
-                      Confirm revocation
-                    </button>
-                    <button disabled={busy} onClick={() => setConfirm("")}>
+              {confirm === d.id ? (
+                <div className="grid gap-3">
+                  <p>Delete this kiosk permanently? Recorded shifts will be kept.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button className={styles.deleteButton} disabled={busy} onClick={() => remove(d.id)}>
+                      Confirm deletion
+                    </Button>
+                    <Button className="button-secondary" disabled={busy} onClick={() => setConfirm("")}>
                       Cancel
-                    </button>
+                    </Button>
                   </div>
-                ) : (
-                  <button
-                    className="quiet-link"
-                    disabled={busy}
-                    onClick={() => setConfirm(d.id)}
-                  >
-                    Revoke access
-                  </button>
-                ))}
+                </div>
+              ) : (
+                <Button
+                  className={styles.deleteButton}
+                  disabled={busy}
+                  onClick={() => setConfirm(d.id)}
+                >
+                  Delete kiosk
+                </Button>
+              )}
             </div>
           );
         })}

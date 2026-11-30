@@ -32,7 +32,7 @@ export default function DemoKiosk() {
         authorise={async (mode, fields) => {
           if (fields.get("email") !== credentials.email || fields.get("password") !== credentials.password)
             return { error: "Use the sample administrator credentials." };
-          if (mode === "exit" && device) await demo.commands.revokeDevice("demo", device.id);
+          if (mode === "exit" && device) await demo.commands.deleteDevice("demo", device.id);
           else demo.activate(String(fields.get("name") ?? "Workplace kiosk"));
           return {};
         }} />}
