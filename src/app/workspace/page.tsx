@@ -12,7 +12,7 @@ export default async function Workplaces() {
   return (
     <>
       <header className="topbar">
-        <Brand />
+        <Brand href="/workspace" />
         <form action={signOut}>
           <button>Sign out</button>
         </form>

@@ -35,7 +35,7 @@ export function WorkspaceShell({
   return (
     <div className="workspace">
       <header className="topbar">
-        <Brand />
+        <Brand href={base} />
         <div className="account">
           {sample ? (
             <>

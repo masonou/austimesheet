@@ -131,6 +131,22 @@ try {
   await admin.getByRole("button", { name: "Sign in", exact: true }).click();
   await admin.waitForURL("**/workspace/**");
   await login(employee, fixture.email);
+  for (const [page, role] of [[admin, "admin"], [employee, "employee"]]) {
+    const dashboard = base + "/workspace/" + fixture.org + "/" + role;
+    if (role === "admin") {
+      for (const section of ["?view=staff", "/reports"]) {
+        await page.goto(dashboard + section);
+        await page.getByRole("link", { name: "Shiftbook dashboard", exact: true }).click();
+        await page.waitForURL(dashboard);
+        await page.getByRole("heading", { name: "Weekly timesheets", exact: true }).waitFor();
+      }
+    } else {
+      await page.getByRole("link", { name: "Shiftbook dashboard", exact: true }).click();
+      await page.waitForURL(dashboard);
+    }
+    await page.reload();
+    await page.getByRole("heading", { name: role === "admin" ? "Weekly timesheets" : "My timesheet", exact: true }).waitFor();
+  }
   assert.equal(await employee.getByRole("link", { name: /kiosk/i }).count(), 0);
   await admin.getByRole("link", { name: "Employees", exact: true }).click();
   const directorySearch = admin.getByRole("searchbox", {
