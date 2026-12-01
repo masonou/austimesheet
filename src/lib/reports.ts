@@ -1,5 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { minuteInstant, type Staff, type Session } from "./timesheets.ts";
+import { minuteInstant, needsClockOut, type Staff, type Session } from "./timesheets.ts";
 
 export type ReportSession = Pick<
   Session,
@@ -149,6 +149,7 @@ export function makeReport(
   filters: Filters,
   staff: Staff[],
   sessions: ReportSession[],
+  now = Date.now(),
 ) {
   const selected = new Set(filters.ids);
   const people = new Map<string, Person>();
@@ -168,6 +169,10 @@ export function makeReport(
     pending = 0,
     allocationCount = 0;
   const { zone, start, end } = filters;
+  const missingClockOuts = sessions.filter(row =>
+    needsClockOut(row, now) && people.has(row.employee_id) &&
+    Temporal.Instant.compare(row.started_at, end) < 0,
+  ).map(row => ({ ...row, name: people.get(row.employee_id)!.staff.display_name }));
   for (const row of sessions) {
     if (
       row.voided_at ||
@@ -246,6 +251,7 @@ export function makeReport(
     hours,
     completed,
     pending,
+    missingClockOuts,
     people: [...people.values()].filter(
       (p) => p.staff.active || selected.has(p.staff.id) || p.sessions.length,
     ),

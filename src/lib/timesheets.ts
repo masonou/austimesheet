@@ -14,6 +14,20 @@ export type Session = {
 };
 export type Week = ReturnType<typeof getWeek>;
 
+export function needsClockOut(
+  session: Pick<Session, "started_at" | "ended_at" | "voided_at">,
+  now = Date.now(),
+) {
+  return !session.ended_at && !session.voided_at && now - Date.parse(session.started_at) >= 24 * 60 * 60 * 1000;
+}
+
+export function finishDayLabel(start: string, finish: string, zone: string) {
+  const first = Temporal.Instant.from(start).toZonedDateTimeISO(zone).toPlainDate();
+  const last = Temporal.Instant.from(finish).toZonedDateTimeISO(zone).toPlainDate();
+  const days = first.until(last).days;
+  return days === 0 ? "" : days === 1 ? "Next day" : `${days} days later`;
+}
+
 export function getWeek(
   value: string | undefined,
   zone: string,

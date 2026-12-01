@@ -28,6 +28,10 @@ The weekly window runs from local Monday midnight up to the following Monday. Ea
 
 Open **Filter by employee** on the weekly timesheet or the **Employee** field in **Add session** to see the active employees. Type part of a name to narrow the list, then click a match or select it with the arrow keys and **Enter**. On the weekly timesheet, choose **Filter** to apply the selection. Choose **All employees** and apply the filter to see every session for the week, including historical sessions for archived employees.
 
+Session entry uses one **Work date**, clock-in and clock-out times, and **Finishes next day** for overnight shifts. The date is interpreted in the workplace timezone. Existing records spanning several days retain their actual clock-out date; **Choose a different clock-out date** handles those exceptions. Open records can keep an empty clock-out time.
+
+Sessions left open for 24 hours are flagged on Timesheets and Reports, including older open sessions that overlap the selected period. **Correct session** opens the record for an administrator to enter the actual finish. Open sessions contribute no payroll hours and are never automatically closed with a guessed time. Completed sessions lasting 24 hours or longer receive a report warning to check before payroll, and remain included in totals. Report previews show times with **Next day** or the actual number of days later; downloads retain full dates and timezone offsets.
+
 ## Venue registration enquiries
 
 The landing page and enquiry form read their monthly and annual AUD prices from [the venue plan](src/lib/venue-plan.ts).

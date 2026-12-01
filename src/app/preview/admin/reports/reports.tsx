@@ -38,13 +38,13 @@ function Downloads({ report }: { report: Report }) {
 }
 
 export function DemoReports({ query }: { query: string }) {
-  const { staff, sessions } = useDemo();
+  const { staff, sessions, now } = useDemo();
   const path = "/preview/admin/reports";
   let filters = reportFilters(new URLSearchParams(), demoZone, sampleWeek);
   let report: Report | undefined, error = "";
   try {
     filters = reportFilters(new URLSearchParams(query), demoZone, sampleWeek);
-    report = makeReport(filters, staff, sessions);
+    report = makeReport(filters, staff, sessions, now().getTime());
   } catch (issue) { error = issue instanceof Error ? issue.message : "Check the report filters."; }
   return <WorkspaceShell role="admin" base="/preview/admin" name={demoName} sample reports>
     <h1>Reports</h1>

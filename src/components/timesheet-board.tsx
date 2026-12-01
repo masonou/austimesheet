@@ -24,6 +24,8 @@ import {
   elapsed,
   hours,
   timeLabel,
+  needsClockOut,
+  finishDayLabel,
   type Session,
   type Staff,
   type Week,
@@ -194,6 +196,8 @@ export function TimesheetBoard({
   base,
   employee,
   org,
+  sessionId,
+  asOf,
 }: {
   role: Role;
   staff: Staff[];
@@ -203,8 +207,10 @@ export function TimesheetBoard({
   base: string;
   employee?: string;
   org?: string;
+  sessionId?: string;
+  asOf: number;
 }) {
-  const [dialog, setDialog] = useState<Session | "new" | null>(null);
+  const [dialog, setDialog] = useState<Session | "new" | null>(() => sessions.find(s => s.id === sessionId) ?? null);
   const [notice, setNotice] = useState("");
   const admin = role === "admin";
   const activeStaff = staff.filter((person) => person.active);
@@ -217,17 +223,18 @@ export function TimesheetBoard({
     ? sessions.filter((s) => s.employee_id === selected)
     : sessions;
   const names = new Map(staff.map((p) => [p.id, p.display_name]));
+  const missing = rows.filter(s => needsClockOut(s, asOf));
   const weekUrl = (date: string) =>
     base +
     "?week=" +
     date +
     (selected ? "&employee=" + encodeURIComponent(selected) : "");
   const finishLabel = (s: Session) => {
-    if (!s.ended_at) return s.voided_at ? "—" : "Currently working";
-    const endDay = dayLabel(s.ended_at, zone);
+    if (!s.ended_at) return s.voided_at ? "—" : needsClockOut(s, asOf) ? "Missing clock-out" : "Currently working";
+    const endDay = finishDayLabel(s.started_at, s.ended_at, zone);
     return (
       timeLabel(s.ended_at, zone) +
-      (endDay !== dayLabel(s.started_at, zone) ? " · " + endDay : "")
+      (endDay ? " · " + endDay : "")
     );
   };
   return (
@@ -289,6 +296,13 @@ export function TimesheetBoard({
           {notice}
         </p>
       )}
+      {missing.length > 0 && <div className="report-warning" role="status">
+        <strong>{missing.length} missing {missing.length === 1 ? "clock-out" : "clock-outs"} · Open over 24 hours</strong>
+        <p>Open sessions contribute no payroll hours. {admin ? "Check the actual finish time and correct each session." : "Ask your administrator to correct the finish time."}</p>
+        {admin && org && <div className="flex flex-wrap gap-2">{missing.map(s => <button key={s.id} className="quiet-link" onClick={() => setDialog(s)}>
+          Correct {names.get(s.employee_id)} · {dayLabel(s.started_at, zone)}
+        </button>)}</div>}
+      </div>}
       {dialog && org && (
         <SessionDialog
           org={org}
@@ -297,6 +311,7 @@ export function TimesheetBoard({
           selected={activeSelection}
           week={week.key}
           zone={zone}
+          asOf={asOf}
           close={() => setDialog(null)}
           saved={(msg) => {
             setNotice(msg);

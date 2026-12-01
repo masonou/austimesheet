@@ -14,6 +14,7 @@ import {
   hours,
   shiftChoices,
   shiftField,
+  needsClockOut,
   type Session,
   type Staff,
 } from "@/lib/timesheets";
@@ -39,42 +40,16 @@ function stamp(value: string | null, zone: string) {
   );
 }
 
-function useShiftField(
-  initial: string,
-  zone: string,
-  original?: string | null,
-) {
-  const [value, setValue] = useState(initial);
+function useShiftField(value: string, zone: string, original?: string | null) {
   const [offset, setOffset] = useState("");
   const choices = shiftChoices(value, zone, original);
-  const selected =
-    choices.length === 1
-      ? choices[0]
-      : choices.find((c) =>
-          offset ? c.offset === offset : original && c.instant === original,
-        );
-  return {
-    value,
-    choices,
-    selected,
-    setOffset,
-    change(v: string) {
-      setValue(v);
-      setOffset("");
-    },
-  };
+  const selected = choices.length === 1 ? choices[0] : choices.find((c) =>
+    offset ? c.offset === offset : original && c.instant === original,
+  );
+  return { value, choices, selected, setOffset };
 }
-function TimeInput({
-  label,
-  field,
-  required,
-  defaultDay,
-}: {
-  label: string;
-  field: ReturnType<typeof useShiftField>;
-  required: boolean;
-  defaultDay: string;
-}) {
+
+function WorkDate({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [desktop, setDesktop] = useState(false);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -84,109 +59,41 @@ function TimeInput({
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
-  const [day, time] = field.value.split("T");
-  const parts = day?.split("-").map(Number);
-  const selected =
-    parts?.length === 3 && parts.every(Number.isFinite)
-      ? new Date(parts[0], parts[1] - 1, parts[2])
-      : undefined;
-  const [year, month, date] = defaultDay.split("-").map(Number);
-  const defaultMonth = new Date(year, month - 1, date);
-  return (
-    <div>
-      {desktop ? (
-        <div className="shift-date-time">
-          <span>{label}</span>
-          <Popover.Root open={open} onOpenChange={setOpen}>
-            <Popover.Trigger asChild>
-              <button
-                type="button"
-                className="shift-date-button"
-                aria-label={label + " date"}
-              >
-                {selected
-                  ? new Intl.DateTimeFormat("en-AU", {
-                      weekday: "short",
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    }).format(selected).replace(",", "")
-                  : "Choose date"}
-                <CalendarDays size={18} />
-              </button>
-            </Popover.Trigger>
-            <Popover.Content
-              className="shift-calendar"
-              sideOffset={4}
-              align="start"
-            >
-              <DayPicker
-                mode="single"
-                selected={selected}
-                defaultMonth={selected ?? defaultMonth}
-                autoFocus
-                onSelect={(date) => {
-                  if (!date) return;
-                  const value = [
-                    date.getFullYear(),
-                    String(date.getMonth() + 1).padStart(2, "0"),
-                    String(date.getDate()).padStart(2, "0"),
-                  ].join("-");
-                  field.change(value + "T" + (time || "00:00"));
-                  setOpen(false);
-                }}
-              />
-            </Popover.Content>
-          </Popover.Root>
-          <input
-            type="time"
-            aria-label={label + " time"}
-            required={required}
-            value={time || ""}
-            onChange={(e) =>
-              field.change(
-                !e.target.value && !required
-                  ? ""
-                  : (day || defaultDay) + "T" + e.target.value,
-              )
-            }
-          />
-        </div>
-      ) : (
-        <label>
-          {label}
-          <input
-            type="datetime-local"
-            required={required}
-            value={field.value}
-            onChange={(e) => field.change(e.target.value)}
-          />
-        </label>
-      )}
-      {field.choices.length === 2 && (
-        <label>
-          {label} UTC offset
-          <select
-            required
-            value={field.selected?.offset ?? ""}
-            onChange={(e) => field.setOffset(e.target.value)}
-          >
-            <option value="">Choose the occurrence</option>
-            {field.choices.map((c) => (
-              <option key={c.offset} value={c.offset}>
-                UTC{c.offset}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {field.value && !field.choices.length && (
-        <small>
-          This local time does not exist during the daylight-saving change.
-        </small>
-      )}
-    </div>
-  );
+  const [year, month, date] = value.split("-").map(Number);
+  const selected = new Date(year, month - 1, date);
+  if (!desktop) return <label>Work date<input type="date" required value={value} onChange={e => onChange(e.target.value)} /></label>;
+  return <div className="shift-date-time">
+    <span>Work date</span>
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild><button type="button" className="shift-date-button" aria-label="Work date">
+        {new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(selected).replace(",", "")}
+        <CalendarDays size={18} />
+      </button></Popover.Trigger>
+      <Popover.Content className="shift-calendar" sideOffset={4} align="start">
+        <DayPicker mode="single" selected={selected} defaultMonth={selected} autoFocus onSelect={day => {
+          if (!day) return;
+          onChange([day.getFullYear(), String(day.getMonth() + 1).padStart(2, "0"), String(day.getDate()).padStart(2, "0")].join("-"));
+          setOpen(false);
+        }} />
+      </Popover.Content>
+    </Popover.Root>
+  </div>;
+}
+
+function TimeInput({ label, field, required, onChange }: {
+  label: string; field: ReturnType<typeof useShiftField>; required: boolean; onChange: (value: string) => void;
+}) {
+  return <div>
+    <label>{label}<input type="time" aria-label={label + " time"} required={required}
+      value={field.value.split("T")[1] || ""} onChange={e => { field.setOffset(""); onChange(e.target.value); }} /></label>
+    {field.choices.length === 2 && <label>{label} UTC offset
+      <select required value={field.selected?.offset ?? ""} onChange={e => field.setOffset(e.target.value)}>
+        <option value="">Choose the occurrence</option>
+        {field.choices.map(c => <option key={c.offset} value={c.offset}>UTC{c.offset}</option>)}
+      </select>
+    </label>}
+    {field.value && !field.choices.length && <small>This local time does not exist during the daylight-saving change.</small>}
+  </div>;
 }
 
 export function SessionDialog({
@@ -198,6 +105,7 @@ export function SessionDialog({
   zone,
   close,
   saved,
+  asOf,
 }: {
   org: string;
   session: Session | null;
@@ -207,6 +115,7 @@ export function SessionDialog({
   zone: string;
   close: () => void;
   saved: (message: string) => void;
+  asOf: number;
 }) {
   const [session, setSession] = useState(initialSession);
   const [feedback, setFeedback] = useState("");
@@ -230,20 +139,17 @@ export function SessionDialog({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
-  const start = useShiftField(
-    session ? shiftField(session.started_at, zone) : week + "T09:00",
-    zone,
-    session?.started_at,
-  );
-  const finish = useShiftField(
-    session?.ended_at
-      ? shiftField(session.ended_at, zone)
-      : session
-        ? ""
-        : week + "T17:00",
-    zone,
-    session?.ended_at,
-  );
+  const initialStart = session ? shiftField(session.started_at, zone) : week + "T09:00";
+  const initialFinish = session?.ended_at ? shiftField(session.ended_at, zone) : session ? "" : week + "T17:00";
+  const initialDays = initialFinish ? Temporal.PlainDate.from(initialStart.split("T")[0]).until(initialFinish.split("T")[0]).days : 0;
+  const [workDate, setWorkDate] = useState(initialStart.split("T")[0]);
+  const [startTime, setStartTime] = useState(initialStart.split("T")[1]);
+  const [finishTime, setFinishTime] = useState(initialFinish.split("T")[1] || "");
+  const [finishDays, setFinishDays] = useState(initialDays);
+  const [differentDate, setDifferentDate] = useState(initialDays > 1);
+  const finishDate = Temporal.PlainDate.from(workDate).add({ days: finishDays }).toString();
+  const start = useShiftField(workDate + "T" + startTime, zone, session?.started_at);
+  const finish = useShiftField(finishTime ? finishDate + "T" + finishTime : "", zone, session?.ended_at);
   const from = start.selected?.instant,
     to = finish.selected?.instant;
   const validInterval = !!from && !!to && Temporal.Instant.compare(from, to) < 0;
@@ -352,6 +258,7 @@ export function SessionDialog({
           {session.created_by && " · Manually created"}
         </p>
       )}
+      {session && needsClockOut(session, asOf) && <p className="report-warning" role="status">Missing clock-out: this session has been open for over 24 hours. Correct the finish time; no hours are included in payroll while it remains open.</p>}
       {mode === "details" && session && (
         <>
           <dl className="shift-summary">
@@ -469,18 +376,27 @@ export function SessionDialog({
                   showLabel
                 />
               )}
-              <TimeInput
-                field={start}
-                label="Clock in"
-                required
-                defaultDay={week}
-              />
-              <TimeInput
-                field={finish}
-                label="Clock out"
-                defaultDay={start.value.split("T")[0] || week}
-                required={!session || !!session.ended_at}
-              />
+              <WorkDate value={workDate} onChange={value => {
+                if (!value) return;
+                setWorkDate(value); start.setOffset(""); finish.setOffset("");
+              }} />
+              <TimeInput field={start} label="Clock in" required onChange={setStartTime} />
+              <TimeInput field={finish} label="Clock out" required={!session || !!session.ended_at} onChange={setFinishTime} />
+              {!differentDate ? <label className="shift-next-day">
+                <input type="checkbox" checked={finishDays === 1} onChange={e => { setFinishDays(e.target.checked ? 1 : 0); finish.setOffset(""); }} />
+                Finishes next day
+              </label> : <label>
+                Clock-out date
+                <input type="date" required min={workDate} value={finishDate} onChange={e => {
+                  if (!e.target.value) return;
+                  setFinishDays(Temporal.PlainDate.from(workDate).until(e.target.value).days);
+                  finish.setOffset("");
+                }} />
+              </label>}
+              <button className="quiet-link" type="button" onClick={() => { setDifferentDate(!differentDate); finish.setOffset(""); if (differentDate) setFinishDays(Math.min(1, finishDays)); }}>
+                {differentDate ? "Use same / next day" : "Choose a different clock-out date"}
+              </button>
+              {!finishTime && session && <small>Leave clock out empty to keep this session open. Open sessions are excluded from payroll totals.</small>}
               <strong>
                 Total hours · {validInterval ? hours(duration) : "—"}
               </strong>

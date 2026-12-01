@@ -11,7 +11,7 @@ import readExcelFile from "read-excel-file/node";
 import { strFromU8, unzipSync } from "fflate";
 import { reportCsv } from "../src/lib/report-export.ts";
 import { reportWorkbook } from "../src/lib/report-workbook.ts";
-import { elapsed, getWeek } from "../src/lib/timesheets.ts";
+import { elapsed, getWeek, finishDayLabel, needsClockOut } from "../src/lib/timesheets.ts";
 
 const a = { id: randomUUID(), display_name: 'Jo, "Lee"', active: true };
 const b = { id: randomUUID(), display_name: "=TEST", active: false };
@@ -34,6 +34,32 @@ const session = (start, end, extra = {}) => ({
   ...extra,
 });
 const hour = BigInt(3600_000_000_000);
+
+test("clock-out labels use workplace calendar days, including DST and missed multi-day clock-outs", () => {
+  assert.equal(finishDayLabel("2026-11-20T09:00+10:00", "2026-11-20T17:00+10:00", zone), "");
+  assert.equal(finishDayLabel("2026-11-20T23:00+10:00", "2026-11-21T02:00+10:00", zone), "Next day");
+  assert.equal(finishDayLabel("2026-11-20T09:00+10:00", "2026-11-23T17:00+10:00", zone), "3 days later");
+  assert.equal(finishDayLabel("2026-10-03T23:00+10:00", "2026-10-04T03:00+11:00", "Australia/Sydney"), "Next day");
+});
+
+test("missing clock-outs from earlier periods are flagged after 24 hours and excluded from payroll", () => {
+  const now = Date.parse("2026-11-18T09:00+10:00");
+  const old = session("2026-11-10T09:00+10:00", null);
+  const recent = session("2026-11-18T08:00+10:00", null, { employee_id: c.id });
+  assert(needsClockOut(old, now));
+  assert(!needsClockOut(recent, now));
+  assert(!needsClockOut({ ...old, voided_at: "2026-11-11T09:00+10:00" }, now));
+  assert(!needsClockOut({ ...old, ended_at: "2026-11-11T09:00+10:00" }, now));
+  assert(needsClockOut(session("2026-11-17T09:00+10:00", null), now));
+  const report = makeReport(filters(), directory, [old, recent], now);
+  assert.equal(report.completed, 0);
+  assert.equal(report.hours.total, BigInt(0));
+  assert.deepEqual(report.missingClockOuts.map(s => s.id), [old.id]);
+  assert.equal(report.missingClockOuts[0].name, a.display_name);
+  assert.equal(makeReport(filters("employee=" + c.id), directory, [old, recent], now).missingClockOuts.length, 0);
+  const corrected = makeReport(filters(), directory, [{ ...old, ended_at: "2026-11-10T17:00+10:00" }], now);
+  assert.equal(corrected.missingClockOuts.length, 0);
+});
 
 test("Monday weeks, previous week, arbitrary fortnight start, strict inclusive range and employee IDs", () => {
   assert.equal(getWeek("2026-11-22", zone).key, monday);

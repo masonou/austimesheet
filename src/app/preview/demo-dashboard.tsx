@@ -50,7 +50,7 @@ export function DemoDashboard({ role, query }: {
         accountStatus: person.email ? "Linked" : "Kiosk only", pinStatus: "assigned", canManageLogin: true,
       }} /> :
       directory ? <StaffList org="demo" staff={demo.staff} /> :
-      <TimesheetBoard {...{ role, base, staff, sessions, week }} zone={demoZone}
+      <TimesheetBoard {...{ role, base, staff, sessions, week }} zone={demoZone} sessionId={typeof query.session === "string" ? query.session : undefined} asOf={demo.now().getTime()}
         org={role === "admin" ? "demo" : undefined} employee={typeof query.employee === "string" ? demoEmployeeId(query.employee) : undefined} />}
   </WorkspaceShell>;
 }

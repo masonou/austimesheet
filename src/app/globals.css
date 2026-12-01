@@ -980,7 +980,18 @@ tbody tr:last-child td {
   gap: 1rem;
   margin-top: 1rem;
 }
-.shift-form input:not(.employee-search),
+.shift-form .shift-next-day {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.shift-form .shift-next-day input {
+  width: 1.1rem;
+  height: 1.1rem;
+  padding: 0;
+  accent-color: var(--primary);
+}
+.shift-form input:not(.employee-search):not([type="checkbox"]),
 .shift-form textarea,
 .shift-form select {
   min-width: 0;

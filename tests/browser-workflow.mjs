@@ -89,6 +89,7 @@ try {
     await page.waitForURL("**/workspace/**");
   }
   let tablet = await browser.newContext();
+  tablet.setDefaultTimeout(30000);
   let admin = await tablet.newPage();
   const employee = await browser.newPage();
   let kiosk;
@@ -267,14 +268,15 @@ try {
   await openSessionPage.getByRole("button", { name: /Open session for Alex/ }).click();
   const openSessionModal = openSessionPage.getByRole("dialog");
   await openSessionModal.getByRole("button", { name: "Edit session", exact: true }).click();
-  await openSessionModal.getByRole("button", { name: "Clock in date" }).waitFor();
+  await openSessionModal.getByRole("button", { name: "Work date" }).waitFor();
   assert.equal(await openSessionModal.getByLabel("Clock out time").inputValue(), "");
-  await openSessionModal.getByRole("button", { name: "Clock out date" }).click();
+  await openSessionModal.getByRole("button", { name: "Work date" }).click();
   await openSessionModal.getByRole("grid").waitFor();
   await openSessionPage.keyboard.press("Escape");
   await openSessionModal.getByLabel("Clock out time").fill("23:00");
   await openSessionModal.getByLabel("Clock out time").fill("");
-  await openSessionModal.getByRole("button", { name: "Clock out date" }).getByText("Choose date").waitFor();
+  assert.equal(await openSessionModal.getByLabel("Finishes next day").isChecked(), false);
+  assert((await openSessionModal.getByLabel("Finishes next day").boundingBox()).width < 24);
   await openSessionModal.getByLabel("Note", { exact: true }).fill("Open session correction");
   await openSessionModal.getByRole("button", { name: "Save changes" }).click();
   await openSessionPage.getByText("Session updated.").waitFor();
@@ -359,7 +361,7 @@ try {
   await employeeField.press("ArrowDown");
   await employeeField.press("Enter");
   assert.equal(await employeeField.inputValue(), "Alex Smith");
-  for (const label of ["Clock in", "Clock out"]) {
+  for (const label of ["Work"]) {
     await modal.getByRole("button", { name: label + " date" }).click();
     await admin.keyboard.press("Escape");
     assert.equal(await modal.getByRole("grid").count(), 0);
@@ -378,7 +380,7 @@ try {
   await modal.getByRole("button", { name: "Edit session", exact: true }).click();
   assert.equal(await modal.getByLabel("Clock in time").inputValue(), "17:00");
   assert.equal(await modal.getByLabel("Clock out time").inputValue(), "22:30");
-  for (const label of ["Clock in", "Clock out"]) {
+  for (const label of ["Work"]) {
     await modal.getByRole("button", { name: label + " date" }).click();
     await modal.locator('[data-day="2025-11-20"]').getByRole("button").click();
     await modal.getByRole("button", { name: label + " date" }).click();
@@ -393,8 +395,8 @@ try {
   await row.click();
   await modal.getByRole("button", { name: "Reopen for correction" }).click();
   await modal.getByText("Session reopened for correction.").waitFor();
-  await modal.getByRole("button", { name: "Clock in date" }).waitFor();
-  await modal.getByRole("button", { name: "Clock out date" }).waitFor();
+  await modal.getByRole("button", { name: "Work date" }).waitFor();
+  await modal.getByLabel("Finishes next day").waitFor();
   await modal.getByLabel("Clock out time").fill("23:00");
   await modal.getByLabel("Note", { exact: true }).fill("Dinner service");
   await modal.getByRole("button", { name: "Save changes" }).click();
@@ -563,20 +565,62 @@ try {
   await admin.getByRole("button", { name: "Add session" }).click();
   await employeeField.fill("alex");
   await modal.getByRole("option", { name: "Alex Smith" }).click();
-  await modal.getByLabel("Clock in", { exact: true }).fill("2025-11-19T10:00");
-  await modal.getByLabel("Clock out", { exact: true }).fill("2025-11-19T11:00");
+  await modal.getByLabel("Work date", { exact: true }).fill("2025-11-19");
+  await modal.getByLabel("Clock in time", { exact: true }).fill("10:00");
+  await modal.getByLabel("Clock out time", { exact: true }).fill("11:00");
   await modal.getByRole("button", { name: "Add session" }).click();
   await admin.getByText("Session added.").waitFor();
   await admin.getByText("Wed, 19 Nov").first().waitFor();
   await admin.getByRole("button", { name: /Open session for Alex.*at 10:00/ }).click();
   await modal.getByRole("button", { name: "Edit session", exact: true }).click();
   assert.equal(
-    await modal.getByLabel("Clock in", { exact: true }).inputValue(),
-    "2025-11-19T10:00",
+    await modal.getByLabel("Clock in time", { exact: true }).inputValue(),
+    "10:00",
   );
-  await modal.getByLabel("Clock out", { exact: true }).fill("2025-11-19T11:30");
+  await modal.getByLabel("Clock out time", { exact: true }).fill("11:30");
   await modal.getByRole("button", { name: "Save changes" }).click();
   await admin.getByText("Session updated.").waitFor();
+  // Overnight entry uses one date; multi-day records must never be shortened on edit.
+  await admin.getByRole("button", { name: "Add session" }).click();
+  await employeeField.fill("alex");
+  await modal.getByRole("option", { name: "Alex Smith" }).click();
+  await modal.getByLabel("Work date", { exact: true }).fill("2025-11-20");
+  await modal.getByLabel("Clock in time").fill("22:00");
+  await modal.getByLabel("Clock out time").fill("02:00");
+  await modal.getByLabel("Finishes next day").check();
+  await modal.getByText("Total hours · 4h", { exact: true }).waitFor();
+  await modal.getByRole("button", { name: "Add session" }).click();
+  await admin.getByText("Session added.").waitFor();
+  const overnight = admin.getByRole("button", { name: /Open session for Alex.*at 22:00/ });
+  await overnight.click();
+  await modal.getByRole("button", { name: "Edit session", exact: true }).click();
+  assert(await modal.getByLabel("Finishes next day").isChecked());
+  await modal.getByRole("button", { name: "Choose a different clock-out date" }).click();
+  await modal.getByLabel("Clock-out date", { exact: true }).fill("2025-11-23");
+  await modal.getByRole("button", { name: "Save changes" }).click();
+  await admin.getByText("Session updated.").waitFor();
+  await overnight.click();
+  await modal.getByRole("button", { name: "Edit session", exact: true }).click();
+  assert.equal(await modal.getByLabel("Clock-out date", { exact: true }).inputValue(), "2025-11-23");
+  await modal.getByLabel("Note", { exact: true }).fill("Check long shift");
+  await modal.getByRole("button", { name: "Save changes" }).click();
+  await admin.getByText("Session updated.").waitFor();
+  await admin.goto(base + "/workspace/" + fixture.org + "/admin/reports?period=custom&start=2025-11-17&end=2025-11-23");
+  await admin.getByText("Check sessions lasting 24 hours or longer before payroll").waitFor();
+  await admin.locator(".report-person summary").filter({ hasText: "Alex Smith" }).click();
+  const longRow = admin.getByRole("row").filter({ hasText: "Check long shift" });
+  await longRow.getByText("3 days later", { exact: true }).waitFor();
+  assert.equal(await longRow.locator("td").nth(1).innerText(), "22:00");
+  await admin.getByRole("link", { name: "Check session", exact: true }).click();
+  await modal.getByRole("button", { name: "Edit session", exact: true }).click();
+  await modal.getByRole("button", { name: "Use same / next day" }).click();
+  await modal.getByRole("button", { name: "Save changes" }).click();
+  await admin.getByText("Session updated.").waitFor();
+  await admin.getByRole("link", { name: "Reports", exact: true }).click();
+  await admin.goto(base + "/workspace/" + fixture.org + "/admin/reports?period=custom&start=2025-11-17&end=2025-11-23");
+  await admin.locator(".report-person summary").filter({ hasText: "Alex Smith" }).click();
+  await admin.getByText("Next day", { exact: true }).waitFor();
+  await admin.goto(base + "/workspace/" + fixture.org + "/admin?week=2025-11-17");
   await admin.setViewportSize({ width: 1280, height: 720 });
   await admin.getByRole("link", { name: "Employees", exact: true }).click();
   await admin.getByRole("button", { name: "Add Employee" }).click();
@@ -665,6 +709,18 @@ try {
   await admin.reload();
   assert.equal(await admin.getByTestId("issued-password").count(), 0);
   assert.equal(fixture.emailRequests(), 0);
+  await fixture.addMissingClockOut();
+  await admin.goto(base + "/workspace/" + fixture.org + "/admin/reports");
+  await admin.getByText("Missing clock-outs need attention", { exact: true }).waitFor();
+  await admin.getByRole("link", { name: "Correct session", exact: true }).click();
+  await modal.getByText(/Missing clock-out: this session/).waitFor();
+  await modal.getByRole("button", { name: "Edit session", exact: true }).click();
+  await modal.getByLabel("Clock out time").fill("17:00");
+  await modal.getByRole("button", { name: "Save changes" }).click();
+  await admin.getByText("Session updated.").waitFor();
+  await admin.goto(base + "/workspace/" + fixture.org + "/admin/reports");
+  await admin.getByRole("heading", { name: "Employee breakdown", exact: true }).waitFor();
+  assert.equal(await admin.getByText("Missing clock-outs need attention", { exact: true }).count(), 0);
   console.log(
     "PASS kiosk, timesheet corrections, individual and team Excel workbooks, CSV downloads and report permissions, employee dashboard provisioning, password and email changes, and deactivation.",
   );

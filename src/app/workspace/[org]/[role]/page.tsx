@@ -87,6 +87,8 @@ export default async function Dashboard({
         <TimesheetBoard
           org={role === "admin" ? route.org : undefined}
           {...{ role, staff, sessions, week, zone, base }}
+          sessionId={typeof query.session === "string" ? query.session : undefined}
+          asOf={new Date().getTime()}
           employee={
             typeof query.employee === "string" ? query.employee : undefined
           }

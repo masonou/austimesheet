@@ -1,4 +1,5 @@
 import { decimalHours, type Report } from "@/lib/reports";
+import { finishDayLabel, shiftField } from "@/lib/timesheets";
 
 export function ReportPreview({
   report,
@@ -10,6 +11,7 @@ export function ReportPreview({
   exportControls?: React.ReactNode;
 }) {
   const { filters, hours, completed, pending, people } = report;
+  const longSessions = people.flatMap(p => p.sessions.filter(s => Date.parse(s.clockOut) - Date.parse(s.clockIn) >= 86400000).map(s => ({ ...s, name: p.staff.display_name })));
   // Pin relative presets to the preview's resolved dates even if Monday passes before download.
   const query = new URLSearchParams({
     period: "custom",
@@ -53,6 +55,21 @@ export function ReportPreview({
           pending review and included in these totals.
         </p>
       )}
+      {report.missingClockOuts.length > 0 && <div className="report-warning" role="status">
+        <strong>Missing clock-outs need attention</strong>
+        <p>These sessions have been open for over 24 hours, including sessions from earlier periods. They contribute no payroll hours until corrected.</p>
+        <ul>{report.missingClockOuts.map(s => <li key={s.id}>
+          {s.name} · Started {shiftField(s.started_at, filters.zone).replace("T", " ")}{" · "}
+          <a className="employee-link" href={path.replace(/\/reports$/, "") + "?session=" + s.id}>Correct session</a>
+        </li>)}</ul>
+      </div>}
+      {longSessions.length > 0 && <div className="report-warning" role="status">
+        <strong>Check sessions lasting 24 hours or longer before payroll</strong>
+        <p>These completed sessions are included in totals. Check for a missed clock-out.</p>
+        <ul>{longSessions.map(s => <li key={s.id}>{s.name} · {s.day}{" · "}
+          <a className="employee-link" href={path.replace(/\/reports$/, "") + "?week=" + s.day + "&session=" + s.id}>Check session</a>
+        </li>)}</ul>
+      </div>}
       <div className="metrics report-metrics">
         {metrics.map(([label, value], i) => (
           <div className={"metric" + (i === 0 ? " primary" : "")} key={label}>
@@ -111,8 +128,10 @@ export function ReportPreview({
                     {p.sessions.map((s) => (
                       <tr key={s.id}>
                         <td>{s.day}</td>
-                        <td>{s.clockIn.slice(0, 16).replace("T", " ")}</td>
-                        <td>{s.clockOut.slice(0, 16).replace("T", " ")}</td>
+                        <td>{s.clockIn.slice(11, 16)}</td>
+                        <td>{s.clockOut.slice(11, 16)}{" "}
+                          {finishDayLabel(s.clockIn, s.clockOut, filters.zone) && <span className="status pending" style={{ display: "inline-flex" }}>{finishDayLabel(s.clockIn, s.clockOut, filters.zone)}</span>}
+                        </td>
                         <td>{decimalHours(s.hours.total)}</td>
                         <td>
                           <span

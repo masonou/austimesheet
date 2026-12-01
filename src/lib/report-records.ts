@@ -48,7 +48,7 @@ export async function loadReport(
         .eq("organisation_id", org)
         .is("voided_at", null)
         .lt("started_at", filters.end.toString())
-        .gt("ended_at", filters.start.toString());
+        .or(`ended_at.gt.${filters.start.toString()},ended_at.is.null`);
       if (filters.ids.length) q = q.in("employee_id", filters.ids);
       return q.order("started_at").order("id").range(from, to);
     },

@@ -295,18 +295,18 @@ export async function browserFixture() {
         );
       else if (name === "work_sessions") {
         const end = params.get("started_at")?.slice(3);
-        if (params.has("ended_at")) {
+        if (params.has("ended_at") || params.get("or")?.includes("ended_at.is.null") && !params.get("or")?.includes("and(")) {
           const ids =
             params.get("employee_id")?.slice(4, -1).split(",") ?? null;
           rows = await roleQuery(
             db,
             role,
             user?.id,
-            "select id,employee_id,started_at,ended_at,reviewed_at,voided_at,note from work_sessions where organisation_id=$1 and started_at<$2 and ended_at>$3 and voided_at is null and ($4::uuid[] is null or employee_id=any($4)) order by started_at,id",
+            "select id,employee_id,started_at,ended_at,reviewed_at,voided_at,note from work_sessions where organisation_id=$1 and started_at<$2 and (ended_at>$3 or ended_at is null) and voided_at is null and ($4::uuid[] is null or employee_id=any($4)) order by started_at,id",
             [
               params.get("organisation_id")?.slice(3),
               end,
-              params.get("ended_at").slice(3),
+              params.get("ended_at")?.slice(3) ?? params.get("or")?.match(/ended_at\.gt\.([^,)]+)/)?.[1],
               ids,
             ],
             user,
@@ -350,6 +350,12 @@ export async function browserFixture() {
     harbourEmployee,
     formerEmployee,
     existingEmail,
+    addMissingClockOut: async () => {
+      const employee = randomUUID();
+      const day = new Date(Date.now() - 4 * 86400000).toISOString().slice(0, 10);
+      await db.query("insert into employees(id,organisation_id,display_name) values($1,$2,'Missing Clockout')", [employee, f.org]);
+      await db.query("insert into work_sessions(organisation_id,employee_id,started_at) values($1,$2,$3)", [f.org, employee, day + "T09:00:00+10:00"]);
+    },
     emailRequests: () => emailRequests,
     dropReply: () => {
       dropClockResponse = true;
