@@ -129,49 +129,56 @@ export function KioskAdmin({
                     </div>
                   </form>
                 ) : (
-                  <>
-                    <strong>{d.name}</strong>{" "}
-                    <button
-                      className="quiet-link"
-                      onClick={() => setEditing(d.id)}
-                    >
-                      Rename
-                    </button>
-                  </>
+                  <div className={styles.deviceHeading}>
+                    <strong>{d.name}</strong>
+                    <span className={"status " + (active ? "reviewed" : "archived")}>
+                      {status}
+                    </span>
+                  </div>
                 )}
                 <p>
-                  {status}
                   {d.last_seen_at &&
-                    " · Last active " +
+                    "Last active " +
                       new Intl.DateTimeFormat("en-AU", {
                         timeZone: zone,
                         dateStyle: "medium",
                         timeStyle: "short",
                       }).format(new Date(d.last_seen_at))}
-                  {!d.last_seen_at && " · Awaiting device check-in"}
+                  {!d.last_seen_at && "Awaiting device check-in"}
                 </p>
               </div>
-              {confirm === d.id ? (
-                <div className="grid gap-3">
-                  <p>Delete this kiosk permanently? Recorded shifts will be kept.</p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button className={styles.deleteButton} disabled={busy} onClick={() => remove(d.id)}>
-                      Confirm deletion
-                    </Button>
-                    <Button className="button-secondary" disabled={busy} onClick={() => setConfirm("")}>
-                      Cancel
-                    </Button>
+              <div className={styles.deviceActions}>
+                {editing !== d.id && (
+                  <button
+                    className="quiet-link"
+                    disabled={busy}
+                    onClick={() => setEditing(d.id)}
+                  >
+                    Rename
+                  </button>
+                )}
+                {confirm === d.id ? (
+                  <div className="grid gap-3">
+                    <p>Delete this kiosk permanently? Recorded shifts will be kept.</p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button className={styles.deleteButton} disabled={busy} onClick={() => remove(d.id)}>
+                        Confirm deletion
+                      </Button>
+                      <Button className="button-secondary" disabled={busy} onClick={() => setConfirm("")}>
+                        Cancel
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <Button
-                  className={styles.deleteButton}
-                  disabled={busy}
-                  onClick={() => setConfirm(d.id)}
-                >
-                  Delete kiosk
-                </Button>
-              )}
+                ) : (
+                  <Button
+                    className={styles.deleteButton}
+                    disabled={busy}
+                    onClick={() => setConfirm(d.id)}
+                  >
+                    Delete kiosk
+                  </Button>
+                )}
+              </div>
             </div>
           );
         })}
