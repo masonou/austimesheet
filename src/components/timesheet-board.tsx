@@ -244,10 +244,10 @@ export function TimesheetBoard({
   };
   return (
     <>
-      <p className="eyebrow">
+      {!admin && <p className="eyebrow">
         <span className="rule" />
-        {admin ? "Workplace overview" : "Employee workspace"}
-      </p>
+        Employee workspace
+      </p>}
       <h1>{admin ? "Weekly timesheets" : "My timesheet"}</h1>
       <div className="week-strip">
         <div>
@@ -272,7 +272,7 @@ export function TimesheetBoard({
           <strong>
             {hours(rows.reduce((n, s) => n + elapsed(s, week), 0))}
           </strong>
-          <small>Completed time this week</small>
+          {!admin && <small>Completed time this week</small>}
         </div>
         <div className="metric">
           <span>
@@ -280,7 +280,7 @@ export function TimesheetBoard({
             {admin ? "Working now" : "Work sessions"}
           </span>
           <strong>{admin ? workingNow : rows.filter((s) => !s.voided_at).length}</strong>
-          <small>{admin ? "Open sessions across the workplace" : "Across the selected week"}</small>
+          {!admin && <small>Across the selected week</small>}
         </div>
         <div className="metric">
           <span>
@@ -293,7 +293,7 @@ export function TimesheetBoard({
                 .length
             }
           </strong>
-          <small>Awaiting administrator review</small>
+          {!admin && <small>Awaiting administrator review</small>}
         </div>
       </div>
       {notice && (
@@ -328,7 +328,7 @@ export function TimesheetBoard({
         <div className="section-head">
           <div>
             <h2>Work sessions</h2>
-            <small>{zone.replaceAll("_", " ")}</small>
+            {!admin && <small>{zone.replaceAll("_", " ")}</small>}
           </div>
           {admin && (
             <div className="shift-tools">
