@@ -595,10 +595,9 @@ try {
   await overnight.click();
   await modal.getByRole("button", { name: "Edit session", exact: true }).click();
   assert(await modal.getByLabel("Finishes next day").isChecked());
-  await modal.getByRole("button", { name: "Choose a different clock-out date" }).click();
-  await modal.getByLabel("Clock-out date", { exact: true }).fill("2025-11-23");
-  await modal.getByRole("button", { name: "Save changes" }).click();
-  await admin.getByText("Session updated.").waitFor();
+  await modal.getByRole("button", { name: "Close", exact: true }).click();
+  await fixture.extendOvernightSession();
+  await admin.reload();
   await overnight.click();
   await modal.getByRole("button", { name: "Edit session", exact: true }).click();
   assert.equal(await modal.getByLabel("Clock-out date", { exact: true }).inputValue(), "2025-11-23");
@@ -613,7 +612,7 @@ try {
   assert.equal(await longRow.locator("td").nth(1).innerText(), "22:00");
   await admin.getByRole("link", { name: "Check session", exact: true }).click();
   await modal.getByRole("button", { name: "Edit session", exact: true }).click();
-  await modal.getByRole("button", { name: "Use same / next day" }).click();
+  await modal.getByLabel("Clock-out date", { exact: true }).fill("2025-11-21");
   await modal.getByRole("button", { name: "Save changes" }).click();
   await admin.getByText("Session updated.").waitFor();
   await admin.getByRole("link", { name: "Reports", exact: true }).click();

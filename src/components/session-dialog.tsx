@@ -146,7 +146,7 @@ export function SessionDialog({
   const [startTime, setStartTime] = useState(initialStart.split("T")[1]);
   const [finishTime, setFinishTime] = useState(initialFinish.split("T")[1] || "");
   const [finishDays, setFinishDays] = useState(initialDays);
-  const [differentDate, setDifferentDate] = useState(initialDays > 1);
+  const differentDate = initialDays > 1;
   const finishDate = Temporal.PlainDate.from(workDate).add({ days: finishDays }).toString();
   const start = useShiftField(workDate + "T" + startTime, zone, session?.started_at);
   const finish = useShiftField(finishTime ? finishDate + "T" + finishTime : "", zone, session?.ended_at);
@@ -393,9 +393,6 @@ export function SessionDialog({
                   finish.setOffset("");
                 }} />
               </label>}
-              <button className="quiet-link" type="button" onClick={() => { setDifferentDate(!differentDate); finish.setOffset(""); if (differentDate) setFinishDays(Math.min(1, finishDays)); }}>
-                {differentDate ? "Use same / next day" : "Choose a different clock-out date"}
-              </button>
               {!finishTime && session && <small>Leave clock out empty to keep this session open. Open sessions are excluded from payroll totals.</small>}
               <strong>
                 Total hours · {validInterval ? hours(duration) : "—"}

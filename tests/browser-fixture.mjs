@@ -350,6 +350,9 @@ export async function browserFixture() {
     harbourEmployee,
     formerEmployee,
     existingEmail,
+    extendOvernightSession: async () => {
+      await db.query("update work_sessions set ended_at='2025-11-23T02:00:00+10:00' where organisation_id=$1 and started_at='2025-11-20T22:00:00+10:00'", [f.org]);
+    },
     addMissingClockOut: async () => {
       const employee = randomUUID();
       const day = new Date(Date.now() - 4 * 86400000).toISOString().slice(0, 10);
