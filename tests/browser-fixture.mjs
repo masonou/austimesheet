@@ -295,7 +295,11 @@ export async function browserFixture() {
         );
       else if (name === "work_sessions") {
         const end = params.get("started_at")?.slice(3);
-        if (params.has("ended_at") || params.get("or")?.includes("ended_at.is.null") && !params.get("or")?.includes("and(")) {
+        if (params.get("ended_at") === "is.null") {
+          rows = await roleQuery(db, role, user?.id,
+            "select id from work_sessions where organisation_id=$1 and ended_at is null and voided_at is null and started_at<=$2",
+            [params.get("organisation_id")?.slice(3), params.get("started_at")?.slice(4)], user);
+        } else if (params.has("ended_at") || params.get("or")?.includes("ended_at.is.null") && !params.get("or")?.includes("and(")) {
           const ids =
             params.get("employee_id")?.slice(4, -1).split(",") ?? null;
           rows = await roleQuery(

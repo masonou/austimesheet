@@ -198,6 +198,7 @@ export function TimesheetBoard({
   org,
   sessionId,
   asOf,
+  workingNow,
 }: {
   role: Role;
   staff: Staff[];
@@ -209,6 +210,7 @@ export function TimesheetBoard({
   org?: string;
   sessionId?: string;
   asOf: number;
+  workingNow: number;
 }) {
   const [dialog, setDialog] = useState<Session | "new" | null>(() => sessions.find(s => s.id === sessionId) ?? null);
   const [notice, setNotice] = useState("");
@@ -271,11 +273,11 @@ export function TimesheetBoard({
         </div>
         <div className="metric">
           <span>
-            <CalendarDays />
-            Work sessions
+            {admin ? <Clock3 /> : <CalendarDays />}
+            {admin ? "Working now" : "Work sessions"}
           </span>
-          <strong>{rows.filter((s) => !s.voided_at).length}</strong>
-          <small>Across the selected week</small>
+          <strong>{admin ? workingNow : rows.filter((s) => !s.voided_at).length}</strong>
+          <small>{admin ? "Open sessions across the workplace" : "Across the selected week"}</small>
         </div>
         <div className="metric">
           <span>

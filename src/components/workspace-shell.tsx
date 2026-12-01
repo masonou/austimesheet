@@ -46,7 +46,6 @@ export function WorkspaceShell({
             </>
           ) : (
             <>
-              <Link href="/workspace">Workplaces</Link>
               <form action={signOut}>
                 <button aria-label="Sign out">
                   <LogOut size={17} />

@@ -279,8 +279,15 @@ try {
   await kiosk.getByRole("heading", { name: "Alex · Clocked IN" }).waitFor();
   await employee.reload();
   await employee.getByText("Open session", { exact: true }).waitFor();
+  const employeeSessions = employee.locator(".metric").filter({ hasText: "Work sessions" });
+  await employeeSessions.waitFor();
+  assert.equal(await employee.locator(".metric").filter({ hasText: "Working now" }).count(), 0);
   const openSessionPage = await tablet.newPage();
-  await openSessionPage.goto(base + "/workspace/" + fixture.org + "/admin");
+  const adminDashboard = base + "/workspace/" + fixture.org + "/admin";
+  await openSessionPage.goto(adminDashboard + "?week=2025-11-17");
+  await openSessionPage.locator(".metric").filter({ hasText: "Working now" }).locator("strong").filter({ hasText: /^1$/ }).waitFor();
+  assert.equal(await openSessionPage.locator(".metric").filter({ hasText: "Work sessions" }).count(), 0);
+  await openSessionPage.goto(adminDashboard);
   await openSessionPage.getByRole("button", { name: /Open session for Alex/ }).click();
   const openSessionModal = openSessionPage.getByRole("dialog");
   await openSessionModal.getByRole("button", { name: "Edit session", exact: true }).click();
@@ -302,6 +309,10 @@ try {
   await clock();
   await kiosk.getByRole("button", { name: "Check recorded result" }).click();
   await kiosk.getByRole("heading", { name: "Alex · Clocked OUT" }).waitFor();
+  const countPage = await tablet.newPage();
+  await countPage.goto(adminDashboard);
+  await countPage.locator(".metric").filter({ hasText: "Working now" }).locator("strong").filter({ hasText: /^0$/ }).waitFor();
+  await countPage.close();
   await employee.reload();
   assert.equal(
     await employee.getByText("Open session", { exact: true }).count(),

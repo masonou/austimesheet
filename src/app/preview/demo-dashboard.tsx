@@ -51,6 +51,7 @@ export function DemoDashboard({ role, query }: {
       }} /> :
       directory ? <StaffList org="demo" staff={demo.staff} /> :
       <TimesheetBoard {...{ role, base, staff, sessions, week }} zone={demoZone} sessionId={typeof query.session === "string" ? query.session : undefined} asOf={demo.now().getTime()}
+        workingNow={demo.sessions.filter(s => !s.ended_at && !s.voided_at && Date.parse(s.started_at) <= demo.now().getTime()).length}
         org={role === "admin" ? "demo" : undefined} employee={typeof query.employee === "string" ? demoEmployeeId(query.employee) : undefined} />}
   </WorkspaceShell>;
 }

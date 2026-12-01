@@ -63,11 +63,22 @@ export async function readRecords(
     return q.order("started_at", { ascending: false }).order("id").range(from, to);
   });
   if (!userId) {
-    const [staff, sessions] = await Promise.all([staffRequest, readSessions()]);
-    return { staff, sessions };
+    const [staff, sessions, open] = await Promise.all([
+      staffRequest,
+      readSessions(),
+      client.from("work_sessions")
+        .select("id", { count: "exact", head: true })
+        .eq("organisation_id", org)
+        .is("ended_at", null)
+        .is("voided_at", null)
+        .lte("started_at", new Date().toISOString()),
+    ]);
+    if (open.error || open.count === null)
+      throw new Error("Could not load current open sessions.");
+    return { staff, sessions, workingNow: open.count };
   }
   const staff = await staffRequest;
-  if (!staff.length) return { staff, sessions: [] };
+  if (!staff.length) return { staff, sessions: [], workingNow: 0 };
   const sessions = await readSessions(staff[0].id);
-  return { staff, sessions };
+  return { staff, sessions, workingNow: 0 };
 }

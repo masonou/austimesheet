@@ -73,7 +73,7 @@ export default async function Dashboard({
       </WorkspaceShell>
     );
   }
-  const { staff, sessions } = await readRecords(
+  const { staff, sessions, workingNow } = await readRecords(
     client,
     route.org,
     week,
@@ -86,7 +86,7 @@ export default async function Dashboard({
       ) : (
         <TimesheetBoard
           org={role === "admin" ? route.org : undefined}
-          {...{ role, staff, sessions, week, zone, base }}
+          {...{ role, staff, sessions, week, zone, base, workingNow }}
           sessionId={typeof query.session === "string" ? query.session : undefined}
           asOf={new Date().getTime()}
           employee={
