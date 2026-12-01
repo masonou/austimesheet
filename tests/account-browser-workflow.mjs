@@ -198,6 +198,49 @@ try {
   await recovery.goto(resetLink);
   await recovery.waitForURL(base + "/account/sign-in?notice=link-expired");
   console.log("PASS Resend recovery: inline errors, passwords below 12 characters, new credentials, and recovery session protections.");
+
+  const signedOut = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await signedOut.goto(base + "/account/sign-in");
+  await signedOut.getByRole("link", { name: "Forgot password?", exact: true }).click();
+  await signedOut.waitForURL(base + "/account/forgot-password");
+  await signedOut.getByRole("heading", { name: "Reset your password", exact: true }).waitFor();
+  await signedOut.getByRole("link", { name: "Shiftbook home", exact: true }).waitFor();
+  assert.equal(await signedOut.locator('input[type="password"]').count(), 0);
+  await signedOut.screenshot({ path: join(tmpdir(), "shiftbook-forgot-password-form.png"), fullPage: true });
+  assert(await signedOut.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  const workEmail = signedOut.getByLabel("Work email");
+  const sendLink = signedOut.getByRole("button", { name: "Send reset link", exact: true });
+  const notice = signedOut.getByRole("status").filter({ hasText: "Check your spam folder too." });
+  await sendLink.click();
+  await signedOut.getByRole("alert").getByText("Enter your work email address to reset your password.").waitFor();
+  assert(await workEmail.evaluate(input => document.activeElement === input));
+  await workEmail.fill("not-registered@example.test");
+  await sendLink.click();
+  await notice.waitFor();
+  const unknownNotice = await notice.innerText();
+  assert.equal(fixture.sentPasswordEmails().length, 1);
+  await signedOut.getByRole("link", { name: "Back to sign in", exact: true }).click();
+  await signedOut.waitForURL(base + "/account/sign-in");
+  await signedOut.getByRole("link", { name: "Forgot password?", exact: true }).click();
+  await signedOut.waitForURL(base + "/account/forgot-password");
+  await workEmail.fill(fixture.existingEmail.toUpperCase());
+  await sendLink.click();
+  await notice.waitFor();
+  assert.equal(await notice.innerText(), unknownNotice);
+  for (let i = 0; i < 100 && fixture.sentPasswordEmails().length < 2; i++) await delay(100);
+  assert.equal(fixture.sentPasswordEmails().length, 2);
+  const publicEmail = fixture.sentPasswordEmails()[1];
+  const publicLink = fixture.passwordResetLink();
+  assert.deepEqual(publicEmail.to, [fixture.existingEmail]);
+  assert.equal(publicEmail.subject, message.subject);
+  assert.equal(publicEmail.from, message.from);
+  const withoutLink = text => text.replaceAll(/https?:\/\/[^\s"<]+/g, "RESET_LINK");
+  assert.equal(withoutLink(publicEmail.text), withoutLink(message.text));
+  assert.equal(withoutLink(publicEmail.html), withoutLink(message.html));
+  await signedOut.screenshot({ path: join(tmpdir(), "shiftbook-forgot-password.png"), fullPage: true });
+  await signedOut.goto(publicLink);
+  await signedOut.getByRole("heading", { name: "Choose a new password", exact: true }).waitFor();
+  console.log("PASS Forgot password: dedicated branded email page, inline validation, return navigation, identical confirmation for both addresses, and the existing reset email.");
 } catch (error) {
   if (browser) {
     for (const [i, context] of browser.contexts().entries()) {

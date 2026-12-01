@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import { signIn } from "@/app/auth-actions";
 import { Button } from "./ui/button";
@@ -11,6 +12,7 @@ export function LoginForm() {
   const [visible, setVisible] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+
   return (
     <form action={submit} className="login-form">
       <label htmlFor="email">Work email</label>
@@ -45,6 +47,7 @@ export function LoginForm() {
           {visible ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
       </div>
+      <Link href="/account/forgot-password" className="forgot-password">Forgot password?</Link>
       {error && (
         <p className="error" role="alert">
           {error}

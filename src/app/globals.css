@@ -387,6 +387,16 @@ h2 {
 .login-form .button {
   margin-top: 0.9rem;
 }
+.login-form .forgot-password {
+  justify-self: start;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.login-form .forgot-password:hover {
+  color: var(--primary);
+}
 .error {
   color: var(--destructive);
   font-size: 0.9rem;

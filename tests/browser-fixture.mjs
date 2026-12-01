@@ -142,6 +142,7 @@ export async function browserFixture() {
     rename_venue: ["org", "new_name"],
     rename_own_employee: ["org", "new_name"],
     reserve_password_reset_email: ["org"],
+    reserve_forgot_password_email: ["address", "source_key"],
     kiosk_context: ["credential_digest"],
     kiosk_heartbeat: ["credential_digest", "successor"],
     clock_with_pin: [
