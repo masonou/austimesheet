@@ -35,8 +35,6 @@ export function ReportPreview({
     ["Weekday hours", decimalHours(hours.weekday)],
     ["Saturday hours", decimalHours(hours.saturday)],
     ["Sunday hours", decimalHours(hours.sunday)],
-    ["Weekend hours", decimalHours(hours.saturday + hours.sunday)],
-    ["Completed sessions", completed],
   ];
   return (
     <>
