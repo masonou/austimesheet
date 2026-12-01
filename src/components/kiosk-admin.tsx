@@ -54,7 +54,6 @@ export function KioskAdmin({
       <p className="eyebrow">
         <span className="rule" /> Workplace devices
       </p>
-      <h1>Kiosks</h1>
       <p className="lead">
         <Link
           className="quiet-link"

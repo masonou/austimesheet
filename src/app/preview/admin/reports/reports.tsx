@@ -47,7 +47,6 @@ export function DemoReports({ query }: { query: string }) {
     report = makeReport(filters, staff, sessions, now().getTime());
   } catch (issue) { error = issue instanceof Error ? issue.message : "Check the report filters."; }
   return <WorkspaceShell role="admin" base="/preview/admin" name={demoName} sample reports>
-    <h1>Reports</h1>
     <ReportFilters key={query} path={path} staff={staff} {...filters}>
       {error && <p role="alert">{error}</p>}
       {report && <ReportPreview path={path} report={report} exportControls={<Downloads report={report} />} />}

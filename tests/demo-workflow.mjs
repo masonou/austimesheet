@@ -14,7 +14,7 @@ export async function verifyDemo(page) {
   await modal.getByLabel("Note", { exact: true }).fill("Edited demo shift");
   await button("Save changes").click();
   await link("Reports").click();
-  await page.getByRole("heading", { name: "Reports", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Employee breakdown", exact: true }).waitFor();
   for (const label of ["Export Excel", "Work sessions CSV", "Employee summary CSV"]) {
     const [file] = await Promise.all([page.waitForEvent("download"), button(label).click()]);
     assert.equal(await file.failure(), null);

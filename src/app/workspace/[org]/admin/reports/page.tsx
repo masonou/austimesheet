@@ -24,7 +24,6 @@ export default async function ReportsPage({
   }
   return (
     <WorkspaceShell role="admin" {...{ name, base }} reports>
-      <h1>Reports</h1>
       <Suspense
         key={query.toString()}
         fallback={
