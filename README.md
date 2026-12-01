@@ -187,7 +187,7 @@ order by happened_at desc, id desc;
 
 1. Open the restaurant's kiosk link on the workplace device. Check the restaurant name, enter the administrator email and password, set the device name and select **Activate Kiosk**. The PIN screen opens.
 2. Enter a six-digit employee PIN and select **Clock In / Out**. Check the first name, direction and recorded time. The screen returns to PIN entry after about three seconds. Repeat at shift end. If the response is interrupted, **Check recorded result** reads the original submission's receipt.
-3. Reopen the same restaurant URL to resume PIN entry. Use **Exit Kiosk** and reauthenticate to deactivate this device. The dashboard tab stays signed in.
+3. Reopen the same restaurant URL to resume PIN entry. To remove the device, use **Delete kiosk** in the administrator dashboard. The dashboard tab stays signed in.
 4. On the administrator dashboard, **Kiosks** shows registrations, status and last contact. **Rename** changes the device label. **Delete kiosk → Confirm deletion** permanently removes the registration, credentials and temporary receipts, and immediately blocks further clock actions. Active, expired and revoked kiosks can all be deleted. Recorded shifts and edit history remain, with device references cleared. Refresh a deleted tablet to see the activation form. If a tablet loses its browser data, delete its old registration before activating the new browser profile.
 
 Staff with physical access to an unlocked dashboard tab can use that session. Sign out of the main application before leaving a shared tablet unattended. The kiosk keeps running.

@@ -42,18 +42,8 @@ export function KioskScreen() {
       window.clearTimeout(timer);
     };
   }, []);
-  const [exit, setExit] = useState(false);
   if (connection?.status === "active") {
-    if (exit)
-      return <KioskAuthorisation mode="exit" cancel={() => setExit(false)} />;
-    return (
-      <>
-        <Clock context={connection} />
-        <button className="quiet-link" onClick={() => setExit(true)}>
-          Exit Kiosk
-        </button>
-      </>
-    );
+    return <Clock context={connection} />;
   }
   if (connection?.status === "setup")
     return <KioskAuthorisation mode="activate" reason={connection.reason} />;

@@ -277,6 +277,7 @@ try {
   }
   await clock();
   await kiosk.getByRole("heading", { name: "Alex · Clocked IN" }).waitFor();
+  assert.equal(await kiosk.getByRole("button", { name: "Exit Kiosk", exact: true }).count(), 0);
   await employee.reload();
   await employee.getByText("Open session", { exact: true }).waitFor();
   const employeeSessions = employee.locator(".metric").filter({ hasText: "Work sessions" });
@@ -332,15 +333,9 @@ try {
   await kiosk.getByRole("button", { name: "Activate Kiosk" }).waitFor();
   await credentials(kiosk);
   await kiosk.getByRole("button", { name: "Activate Kiosk" }).click();
-  await kiosk.getByRole("button", { name: "Exit Kiosk" }).click();
-  await credentials(kiosk, fixture.adminEmail, "wrong");
-  await kiosk.getByRole("button", { name: "Deactivate kiosk" }).click();
-  await kiosk.getByRole("alert").waitFor();
-  await credentials(kiosk);
-  await kiosk.getByRole("button", { name: "Deactivate kiosk" }).click();
-  await kiosk.getByRole("button", { name: "Activate Kiosk" }).waitFor();
+  await kiosk.getByLabel("Enter your PIN").waitFor();
+  assert.equal(await kiosk.getByRole("button", { name: "Exit Kiosk", exact: true }).count(), 0);
   await admin.reload();
-  await admin.getByText(/^Revoked/).waitFor();
   await admin.getByRole("button", { name: "Delete kiosk" }).click();
   await admin.getByRole("button", { name: "Confirm deletion" }).click();
   await admin.getByText("No registered kiosks yet.").waitFor();
