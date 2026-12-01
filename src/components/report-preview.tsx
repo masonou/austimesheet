@@ -10,7 +10,7 @@ export function ReportPreview({
   path: string;
   exportControls?: React.ReactNode;
 }) {
-  const { filters, hours, completed, pending, people } = report;
+  const { filters, hours, completed, pending, open, people } = report;
   const longSessions = people.flatMap(p => p.sessions.filter(s => Date.parse(s.clockOut) - Date.parse(s.clockIn) >= 86400000).map(s => ({ ...s, name: p.staff.display_name })));
   // Pin relative presets to the preview's resolved dates even if Monday passes before download.
   const query = new URLSearchParams({
@@ -53,6 +53,11 @@ export function ReportPreview({
         <p className="report-warning" role="status">
           {pending} completed {pending === 1 ? "session is" : "sessions are"}{" "}
           pending review and included in these totals.
+        </p>
+      )}
+      {open > 0 && (
+        <p className="report-warning" role="status">
+          {open} {open === 1 ? "session is" : "sessions are"} still open and excluded from these totals.
         </p>
       )}
       {report.missingClockOuts.length > 0 && <div className="report-warning" role="status">

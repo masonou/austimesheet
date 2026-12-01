@@ -53,12 +53,33 @@ test("missing clock-outs from earlier periods are flagged after 24 hours and exc
   assert(needsClockOut(session("2026-11-17T09:00+10:00", null), now));
   const report = makeReport(filters(), directory, [old, recent], now);
   assert.equal(report.completed, 0);
+  assert.equal(report.open, 2);
   assert.equal(report.hours.total, BigInt(0));
   assert.deepEqual(report.missingClockOuts.map(s => s.id), [old.id]);
   assert.equal(report.missingClockOuts[0].name, a.display_name);
   assert.equal(makeReport(filters("employee=" + c.id), directory, [old, recent], now).missingClockOuts.length, 0);
   const corrected = makeReport(filters(), directory, [{ ...old, ended_at: "2026-11-10T17:00+10:00" }], now);
   assert.equal(corrected.missingClockOuts.length, 0);
+  assert.equal(corrected.open, 0);
+});
+
+test("open session warning counts respect employees, report boundaries and voided or future sessions", () => {
+  const now = Date.parse("2026-11-18T09:00+10:00");
+  const rows = [
+    session("2026-11-18T08:00+10:00", null),
+    session("2026-11-10T09:00+10:00", null, { employee_id: c.id }),
+    session("2026-11-18T07:00+10:00", null, { voided_at: "2026-11-18T08:00+10:00" }),
+    session("2026-11-19T09:00+10:00", null),
+    session("2026-11-23T09:00+10:00", null),
+    session("2026-11-17T09:00+10:00", "2026-11-17T17:00+10:00"),
+  ];
+  const report = makeReport(filters(), directory, rows, now);
+  assert.equal(report.open, 2);
+  assert.equal(report.completed, 1);
+  assert.equal(report.hours.total, hour * BigInt(8));
+  assert.equal(makeReport(filters("employee=" + a.id), directory, rows, now).open, 1);
+  assert.equal(makeReport(range("2026-11-16", "2026-11-16"), directory, rows, now).open, 1);
+  assert.equal(makeReport(filters(), directory, [], now).open, 0);
 });
 
 test("Monday weeks, previous week, arbitrary fortnight start, strict inclusive range and employee IDs", () => {

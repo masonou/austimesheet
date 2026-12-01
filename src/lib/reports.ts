@@ -169,10 +169,12 @@ export function makeReport(
     pending = 0,
     allocationCount = 0;
   const { zone, start, end } = filters;
-  const missingClockOuts = sessions.filter(row =>
-    needsClockOut(row, now) && people.has(row.employee_id) &&
-    Temporal.Instant.compare(row.started_at, end) < 0,
-  ).map(row => ({ ...row, name: people.get(row.employee_id)!.staff.display_name }));
+  const openSessions = sessions.filter(row =>
+    !row.ended_at && !row.voided_at && people.has(row.employee_id) &&
+    Date.parse(row.started_at) <= now && Temporal.Instant.compare(row.started_at, end) < 0,
+  );
+  const missingClockOuts = openSessions.filter(row => needsClockOut(row, now))
+    .map(row => ({ ...row, name: people.get(row.employee_id)!.staff.display_name }));
   for (const row of sessions) {
     if (
       row.voided_at ||
@@ -251,6 +253,7 @@ export function makeReport(
     hours,
     completed,
     pending,
+    open: openSessions.length,
     missingClockOuts,
     people: [...people.values()].filter(
       (p) => p.staff.active || selected.has(p.staff.id) || p.sessions.length,
