@@ -9,6 +9,8 @@ import { validUuid } from "@/lib/kiosk/server";
 import { linkedOrigins } from "@/lib/hosts";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { AccountSettings } from "@/components/account-settings";
+import { saveAccountName, saveAccountEmail, saveVenueName, requestAccountPassword } from "../../account-actions";
 
 export default async function Dashboard({
   params,
@@ -24,11 +26,32 @@ export default async function Dashboard({
     organisations: { name, timezone: zone },
   } = membership;
   const query = await searchParams;
+  const base = "/workspace/" + route.org + "/" + role;
+  if (query.view === "account") {
+    const { data: { user }, error } = await client.auth.getUser();
+    if (error || !user) throw new Error("Account details unavailable. Please sign in again.");
+    let accountName = typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : "";
+    if (role === "employee") {
+      const employee = await client.from("employees").select("display_name")
+        .eq("organisation_id", route.org).eq("user_id", userId).eq("active", true).maybeSingle();
+      if (employee.error) throw new Error("Account details unavailable.");
+      if (!employee.data) notFound();
+      accountName = employee.data.display_name;
+    }
+    return <WorkspaceShell {...{ name, role, base }} account>
+      <AccountSettings role={role} name={accountName} email={user.email ?? ""} pendingEmail={user.new_email}
+        venueName={name} zone={zone} actions={{
+          saveName: saveAccountName.bind(null, route.org, role),
+          saveEmail: saveAccountEmail.bind(null, route.org, role),
+          saveVenue: saveVenueName.bind(null, route.org),
+          requestPassword: requestAccountPassword.bind(null, route.org, role),
+        }} />
+    </WorkspaceShell>;
+  }
   const week = getWeek(
     typeof query.week === "string" ? query.week : undefined,
     zone,
   );
-  const base = "/workspace/" + route.org + "/" + role;
   const directory = role === "admin" && query.view === "staff";
   if (directory && query.person) {
     if (!validUuid(query.person)) notFound();

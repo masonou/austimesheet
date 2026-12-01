@@ -4,6 +4,81 @@
 .profile-panel {
   max-width: 44rem;
 }
+.account-settings {
+  max-width: 48rem;
+  display: grid;
+  gap: 1.25rem;
+}
+.account-settings-heading h1,
+.account-reset-wrap h1 {
+  font-size: 2rem;
+  letter-spacing: -0.045em;
+}
+.account-settings-heading p,
+.account-setting-hint {
+  color: var(--muted-foreground);
+}
+.account-settings-heading p {
+  margin-top: 0.6rem;
+}
+.account-settings-panel {
+  padding: clamp(1.1rem, 3vw, 1.75rem);
+}
+.account-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1.25rem;
+}
+.account-setting-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.65rem 1rem;
+  margin-block: 1rem;
+}
+.account-setting-form label {
+  display: grid;
+  gap: 0.4rem;
+}
+.account-setting-form > p {
+  grid-column: 1 / -1;
+}
+.account-notice {
+  padding: 0.8rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--muted);
+  color: var(--primary);
+  margin-block: 0.75rem;
+}
+.account-password-button {
+  margin-top: 1rem;
+}
+.account-sign-out {
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+  margin-top: 1.25rem;
+}
+.account-sign-out button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.account-reset-wrap {
+  width: min(100% - 2rem, 32rem);
+  margin: 3rem auto;
+}
+.account-reset-wrap h1 {
+  margin-bottom: 1rem;
+}
+@media (max-width: 600px) {
+  .account-setting-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .account-setting-form .button {
+    justify-self: start;
+  }
+}
 .profile-line {
   display: flex;
   align-items: center;

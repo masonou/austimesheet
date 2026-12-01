@@ -8,6 +8,7 @@ import {
   LogOut,
   Monitor,
   Users,
+  UserRound,
 } from "lucide-react";
 import type { Role } from "@/lib/workspace";
 import { signOut } from "@/app/auth-actions";
@@ -22,6 +23,7 @@ export function WorkspaceShell({
   directory = false,
   kiosks = false,
   reports = false,
+  account = false,
 }: {
   children: React.ReactNode;
   name: string;
@@ -31,6 +33,7 @@ export function WorkspaceShell({
   directory?: boolean;
   kiosks?: boolean;
   reports?: boolean;
+  account?: boolean;
 }) {
   return (
     <div className="workspace">
@@ -71,7 +74,7 @@ export function WorkspaceShell({
             <Link
               href={base}
               aria-current={
-                !directory && !kiosks && !reports ? "page" : undefined
+                !directory && !kiosks && !reports && !account ? "page" : undefined
               }
             >
               <CalendarDays size={18} /> Timesheets
@@ -100,6 +103,9 @@ export function WorkspaceShell({
                 <ChartColumn size={18} /> Reports
               </Link>
             )}
+            <Link href={base + "?view=account"} aria-current={account ? "page" : undefined}>
+              <UserRound size={18} /> Account
+            </Link>
           </nav>
           {sample && (
             <Link

@@ -68,6 +68,12 @@ export async function applyUpgrade(db, { beforePinLogin } = {}) {
   await db.exec(
     await readFile(new URL("../supabase/migrations/20261130000100_delete_kiosk.sql", import.meta.url), "utf8"),
   );
+  await db.exec(
+    await readFile(new URL("../supabase/migrations/20261202000100_account_settings.sql", import.meta.url), "utf8"),
+  );
+  await db.exec(
+    await readFile(new URL("../supabase/migrations/20261202000200_password_reset_delivery.sql", import.meta.url), "utf8"),
+  );
 }
 async function applyProfiles(db) {
   await db.exec(

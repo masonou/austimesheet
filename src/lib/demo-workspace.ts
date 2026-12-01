@@ -4,6 +4,7 @@ import type { HistoryEntry, SessionChange } from "@/app/workspace/session-action
 import type { clockWithPin } from "@/app/kiosk/actions";
 import type { Session, Staff } from "./timesheets";
 import { sampleSessions, sampleStaff } from "./sample";
+import { validAccountEmail, validAccountName, type AccountActions } from "./account-settings";
 
 export const demoName = "Wattle Lane Café";
 export const demoZone = "Australia/Brisbane";
@@ -13,6 +14,8 @@ const ids = new Map(sampleStaff.map((person, i) => [person.id, "00000000-0000-40
 export const demoEmployeeId = (value: string) => ids.get(value) ?? value;
 
 export function createDemoWorkspace() {
+  const venue = { name: demoName };
+  const admin = { name: "Morgan Harris", email: "admin@example.test" };
   const staff: DemoEmployee[] = sampleStaff.map((p, i) => ({
     ...p, id: demoEmployeeId(p.id), pin: String(123456 + i),
     email: i === 0 ? "alex@example.test" : null, password: i === 0 ? "SampleAlex123!" : null,
@@ -148,7 +151,41 @@ export function createDemoWorkspace() {
     changed();
     return { status: "recorded", firstName: person.display_name.split(" ")[0], action: open ? "out" : "in", at };
   };
-  return { staff, sessions, devices, commands, activeDevice, activate, clock, now,
+  function accountActions(role: "admin" | "employee", employee: string): AccountActions {
+    return {
+      saveName: async name => {
+        if (!validAccountName(name)) return { error: "Enter a name of up to 120 characters." };
+        if (role === "admin") admin.name = name.trim();
+        else {
+          if (!find(employee)?.active) return { error: "Employee account unavailable." };
+          find(employee).display_name = name.trim();
+        }
+        changed();
+        return { message: "Name saved." };
+      },
+      saveEmail: async email => {
+        const address = email.trim().toLowerCase();
+        if (!validAccountEmail(address)) return { error: "Enter a valid email address." };
+        if (staff.some(p => (role !== "employee" || p.id !== employee) && p.email === address) ||
+          (role === "employee" && address === admin.email)) return { error: "That email address is already in use." };
+        if (role === "admin") admin.email = address;
+        else {
+          if (!find(employee)?.active) return { error: "Employee account unavailable." };
+          find(employee).email = address;
+        }
+        changed();
+        return { message: "Demo email updated. No confirmation email is sent in the demo." };
+      },
+      saveVenue: async name => {
+        if (role !== "admin") return { error: "Only an administrator can change the venue name." };
+        if (!validAccountName(name)) return { error: "Enter a venue name of up to 120 characters." };
+        venue.name = name.trim(); changed();
+        return { message: "Venue name saved." };
+      },
+      requestPassword: async () => ({ message: "Demo only — no password reset email is sent." }),
+    };
+  }
+  return { staff, sessions, devices, commands, activeDevice, activate, clock, now, venue, admin, accountActions,
     snapshot: () => revision,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };

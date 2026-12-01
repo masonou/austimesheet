@@ -4,11 +4,12 @@ import { StaffList, TimesheetBoard } from "@/components/timesheet-board";
 import { EmployeeProfile } from "@/components/employee-profile";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { KioskAdmin } from "@/components/kiosk-admin";
-import { demoEmployeeId, demoName, demoZone } from "@/lib/demo-workspace";
+import { demoEmployeeId, demoZone } from "@/lib/demo-workspace";
 import { sampleWeek } from "@/lib/sample";
 import { getWeek } from "@/lib/timesheets";
 import { useDemo } from "./demo-provider";
 import { useState } from "react";
+import { DemoAccount } from "./demo-account";
 
 export function DemoDashboard({ role, query }: {
   role: "admin" | "employee";
@@ -18,6 +19,7 @@ export function DemoDashboard({ role, query }: {
   const base = "/preview/" + role;
   const directory = role === "admin" && query.view === "staff";
   const kiosks = role === "admin" && query.view === "kiosks";
+  const account = query.view === "account";
   const week = getWeek(typeof query.week === "string" ? query.week : sampleWeek, demoZone);
   const person = demo.staff.find(p => p.id === demoEmployeeId(String(query.person)));
   const [employeeId, setEmployeeId] = useState(demo.staff[0].id);
@@ -27,8 +29,8 @@ export function DemoDashboard({ role, query }: {
     Date.parse(s.started_at) < Date.parse(week.end) && (!s.ended_at || Date.parse(s.ended_at) > Date.parse(week.start)))
     .sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
 
-  return <WorkspaceShell name={demoName} {...{ role, base, directory, kiosks }} sample>
-    {role === "employee" && <details className="panel device-section">
+  return <WorkspaceShell name={demo.venue.name} {...{ role, base, directory, kiosks, account }} sample>
+    {role === "employee" && !account && <details className="panel device-section">
       <summary>Employee preview · {staff[0]?.display_name ?? "Access inactive"}</summary>
       <form className="kiosk-form" onSubmit={event => {
         event.preventDefault();
@@ -44,7 +46,8 @@ export function DemoDashboard({ role, query }: {
         {loginError && <p role="alert">{loginError}</p>}
       </form>
     </details>}
-    {kiosks ? <KioskAdmin org="demo" devices={demo.devices} kioskUrl="/preview/kiosk" zone={demoZone} asOf={demo.now().getTime()} /> :
+    {account ? <DemoAccount {...{ role, employeeId }} /> :
+      kiosks ? <KioskAdmin org="demo" devices={demo.devices} kioskUrl="/preview/kiosk" zone={demoZone} asOf={demo.now().getTime()} /> :
       directory && person ? <EmployeeProfile key={person.id} org="demo" profile={{
         id: person.id, active: person.active, name: person.display_name, email: person.email,
         accountStatus: person.email ? "Linked" : "Kiosk only", pinStatus: "assigned", canManageLogin: true,

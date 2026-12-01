@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { randomBytes, randomUUID, createHmac } from "node:crypto";
+import { randomBytes, randomUUID, createHmac, createHash } from "node:crypto";
 import { testDatabase, workplace, roleQuery } from "./kiosk-db.mjs";
 
 // Local Auth/HTTP adapter for browser tests. All profile, registration, attendance
@@ -30,6 +30,14 @@ export async function browserFixture() {
     pepper = random(),
     password = random();
   const accounts = new Map();
+  const metadata = new Map();
+  const pendingEmails = new Map();
+  const confirmationCodes = new Map();
+  const recoveryTokens = new Map();
+  const sentPasswordEmails = [];
+  const resendKey = "re_fixture_" + random();
+  let resendAttempts = 0, failNextResetEmail = false;
+  let resetLink, emailLink;
   const encode = (value) =>
     Buffer.from(JSON.stringify(value)).toString("base64url");
   const email = "alex@example.test",
@@ -52,7 +60,7 @@ export async function browserFixture() {
       [address, id],
     );
   let emailRequests = 0;
-  async function issue(address) {
+  async function issue(address, method = "password") {
     const id = ids.get(address);
     const session = randomUUID();
     await db.query("insert into auth.sessions(id,user_id) values($1,$2)", [
@@ -62,12 +70,13 @@ export async function browserFixture() {
     const user = {
       id,
       session_id: session,
-      amr: [{ method: "password" }],
+      amr: [{ method, timestamp: Math.floor(Date.now() / 1000) }],
       aud: "authenticated",
       role: "authenticated",
       email: address,
       app_metadata: { provider: "email", providers: ["email"] },
-      user_metadata: {},
+      user_metadata: metadata.get(id) ?? {},
+      new_email: pendingEmails.get(id),
       created_at: new Date().toISOString(),
     };
     const body =
@@ -130,6 +139,9 @@ export async function browserFixture() {
     rename_kiosk: ["org", "device", "label"],
     revoke_kiosk: ["org", "device"],
     delete_kiosk: ["org", "device"],
+    rename_venue: ["org", "new_name"],
+    rename_own_employee: ["org", "new_name"],
+    reserve_password_reset_email: ["org"],
     kiosk_context: ["credential_digest"],
     kiosk_heartbeat: ["credential_digest", "successor"],
     clock_with_pin: [
@@ -164,7 +176,55 @@ export async function browserFixture() {
           : user
             ? "authenticated"
             : "anon";
+      if (path === "/test/resend/emails") {
+        if (req.headers.authorization !== "Bearer " + resendKey) return send(401, {});
+        resendAttempts++;
+        if (failNextResetEmail) { failNextResetEmail = false; return send(503, { message: "Simulated delivery failure" }); }
+        if (body.from !== "Shiftbook <support@mail.shiftbook.com.au>" || body.to?.length !== 1 || !ids.has(body.to[0])) return send(422, {});
+        const link = body.text?.split("\n").find(line => line.startsWith("http"));
+        if (!link || !body.html?.includes("Choose a new password")) return send(422, {});
+        resetLink = link;
+        sentPasswordEmails.push(body);
+        return send(200, { id: randomUUID() });
+      }
+      if (path === "/auth/v1/admin/generate_link") {
+        if (role !== "service_role" || body.type !== "recovery" || !ids.has(body.email)) return send(403, {});
+        const id = ids.get(body.email), hash = random();
+        for (const [token, recovery] of recoveryTokens) if (recovery.id === id) recoveryTokens.delete(token);
+        recoveryTokens.set(hash, { id, expires: Date.now() + 3600000 });
+        return send(200, { id, email: body.email, identities: [],
+          hashed_token: hash, verification_type: "recovery", email_otp: "123456",
+          redirect_to: body.redirectTo, action_link: "http://localhost/verify" });
+      }
+      if (path === "/auth/v1/verify") {
+        const recovery = recoveryTokens.get(body.token_hash);
+        if (body.type !== "recovery" || !recovery || recovery.expires < Date.now()) return send(403, { message: "Invalid recovery token" });
+        recoveryTokens.delete(body.token_hash);
+        const address = [...ids.keys()].find(email => ids.get(email) === recovery.id);
+        return send(200, await issue(address, "recovery"));
+      }
       if (path === "/auth/v1/token") {
+        if (new URL(req.url, "http://localhost").searchParams.get("grant_type") === "pkce") {
+          const confirmation = confirmationCodes.get(body.auth_code);
+          if (!confirmation || createHash("sha256").update(body.code_verifier ?? "").digest("base64url") !== confirmation.challenge)
+            return send(400, { message: "Invalid confirmation code" });
+          confirmationCodes.delete(body.auth_code);
+          let address = confirmation.address;
+          if (confirmation.newAddress) {
+            const uid = ids.get(address);
+            await db.query("update auth.users set email=$1 where id=$2", [confirmation.newAddress, uid]);
+            const password = passwords.get(address);
+            ids.delete(address); passwords.delete(address);
+            ids.set(confirmation.newAddress, uid); passwords.set(confirmation.newAddress, password);
+            pendingEmails.delete(uid);
+            address = confirmation.newAddress;
+            for (const account of accounts.values()) if (account.id === uid) {
+              account.email = address;
+              account.new_email = undefined;
+            }
+          }
+          return send(200, await issue(address, confirmation.method));
+        }
         return passwords.has(body.email) &&
           passwords.get(body.email) === body.password
           ? send(200, await issue(body.email))
@@ -173,6 +233,15 @@ export async function browserFixture() {
       if (path === "/auth/v1/invite" || path === "/auth/v1/otp") {
         emailRequests++;
         return send(400, {});
+      }
+      if (path === "/auth/v1/recover") {
+        if (!ids.has(body.email)) return send(400, {});
+        const code = random();
+        confirmationCodes.set(code, { address: body.email, method: "recovery", challenge: body.code_challenge });
+        const callback = new URL(new URL(req.url, "http://localhost").searchParams.get("redirect_to"));
+        callback.searchParams.set("code", code);
+        resetLink = callback.href;
+        return send(200, {});
       }
       if (
         path === "/auth/v1/admin/users" ||
@@ -220,7 +289,28 @@ export async function browserFixture() {
         ids.set(address, uid);
         return send(200, { id: uid, email: address, identities: [] });
       }
-      if (path === "/auth/v1/user") return send(user ? 200 : 401, user);
+      if (path === "/auth/v1/user") {
+        if (!user) return send(401, {});
+        if (req.method === "PUT") {
+          if (body.data) {
+            const details = { ...(metadata.get(user.id) ?? {}), ...body.data };
+            metadata.set(user.id, details);
+            for (const account of accounts.values()) if (account.id === user.id) account.user_metadata = details;
+          }
+          if (body.email) {
+            if (ids.has(body.email) && ids.get(body.email) !== user.id) return send(422, { code: "email_exists" });
+            const code = random();
+            pendingEmails.set(user.id, body.email);
+            confirmationCodes.set(code, { address: user.email, newAddress: body.email, method: "email_change", challenge: body.code_challenge });
+            const callback = new URL(new URL(req.url, "http://localhost").searchParams.get("redirect_to"));
+            callback.searchParams.set("code", code);
+            emailLink = callback.href;
+            for (const account of accounts.values()) if (account.id === user.id) account.new_email = body.email;
+          }
+          if (body.password) passwords.set(user.email, body.password);
+        }
+        return send(200, user);
+      }
       if (path === "/auth/v1/logout") {
         const scope =
           new URL(req.url, "http://localhost").searchParams.get("scope") ??
@@ -326,6 +416,10 @@ export async function browserFixture() {
             user,
           );
         }
+      } else if (name === "employees" && params.has("user_id")) {
+        rows = await roleQuery(db, role, user?.id,
+          "select display_name from employees where organisation_id=$1 and user_id=$2 and active",
+          [params.get("organisation_id")?.slice(3), params.get("user_id")?.slice(3)], user);
       } else
         rows = await roleQuery(
           db,
@@ -364,6 +458,12 @@ export async function browserFixture() {
       await db.query("insert into work_sessions(organisation_id,employee_id,started_at) values($1,$2,$3)", [f.org, employee, day + "T09:00:00+10:00"]);
     },
     emailRequests: () => emailRequests,
+    passwordResetLink: () => resetLink,
+    emailChangeLink: () => emailLink,
+    sentPasswordEmails: () => sentPasswordEmails,
+    resendAttempts: () => resendAttempts,
+    failNextResetEmail: () => { failNextResetEmail = true; },
+    resendEndpoint: "http://127.0.0.1:" + server.address().port + "/test/resend/emails",
     dropReply: () => {
       dropClockResponse = true;
     },
@@ -373,6 +473,8 @@ export async function browserFixture() {
       SUPABASE_SECRET_KEY: secret,
       SHIFTBOOK_PIN_PEPPER: pepper,
       SHIFTBOOK_PIN_ENCRYPTION_KEY: random(),
+      RESEND_KEY: resendKey,
+      RESEND_FROM: "",
     },
     close: async () => {
       server.closeAllConnections();

@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Brand } from "@/components/brand";
 import { Clock, KioskAuthorisation } from "@/components/kiosk-clock";
-import { demoName, demoZone } from "@/lib/demo-workspace";
+import { demoZone } from "@/lib/demo-workspace";
 import { useDemo } from "../demo-provider";
 
-const credentials = { email: "admin@example.test", password: "DemoAdmin123!" };
 const noReceipt = async () => null;
 
 export default function DemoKiosk() {
   const demo = useDemo();
+  const credentials = { email: demo.admin.email, password: "DemoAdmin123!" };
   const [turn, setTurn] = useState(0);
   const restart = useCallback(() => setTurn(value => value + 1), []);
   const device = demo.activeDevice();
@@ -22,7 +22,7 @@ export default function DemoKiosk() {
       <p className="sample-tag">Demo kiosk · Refresh to reset</p>
       {device ? <>
         {example && <p>Try {example.display_name}’s demo PIN <strong>{example.pin}</strong>.</p>}
-        <Clock key={turn} context={{ status: "active", name: demoName, zone: demoZone, challenge: "demo", locked: false }}
+        <Clock key={turn} context={{ status: "active", name: demo.venue.name, zone: demoZone, challenge: "demo", locked: false }}
           clock={demo.now} record={demo.clock} checkReceipt={noReceipt} restart={restart} />
       </> : <KioskAuthorisation mode="activate" demoCredentials={credentials}
         reason="The sample administrator details are filled in for you."

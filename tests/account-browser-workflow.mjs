@@ -1,0 +1,169 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { constants } from "node:fs";
+import { cp, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { createServer } from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
+import { chromium } from "playwright-core";
+import { browserFixture } from "./browser-fixture.mjs";
+
+// Test Auth, tenant checks and the actual migrations without production credentials.
+const app = await mkdtemp(join(tmpdir(), "shiftbook-accounts-"));
+const fixture = await browserFixture();
+let next, browser;
+try {
+  for (const name of ["src", "public", "package.json", "package-lock.json", "tsconfig.json", "next.config.ts", "node_modules"])
+    await cp(name, join(app, name), { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
+  const socket = createServer();
+  await new Promise(resolve => socket.listen(0, "127.0.0.1", resolve));
+  const port = socket.address().port;
+  await new Promise(resolve => socket.close(resolve));
+  const base = "http://localhost:" + port;
+  next = spawn(process.execPath, [join(app, "node_modules/next/dist/bin/next"), "dev", "--port", String(port), "--hostname", "127.0.0.1"], {
+    cwd: app, stdio: "ignore", env: { ...process.env, ...fixture.env,
+      NODE_OPTIONS: (process.env.NODE_OPTIONS ?? "") + " --import=" + pathToFileURL(join(process.cwd(), "tests/resend-fetch-fixture.mjs")).href,
+      SHIFTBOOK_TEST_RESEND_ENDPOINT: fixture.resendEndpoint,
+      SHIFTBOOK_APP_ORIGIN: base, SHIFTBOOK_KIOSK_ORIGIN: "http://127.0.0.1:" + port, NEXT_TELEMETRY_DISABLED: "1" },
+  });
+  let ready = false;
+  for (let i = 0; i < 100; i++) {
+    try { if ((await fetch(base, { signal: AbortSignal.timeout(5000) })).ok) { ready = true; break; } } catch {}
+    await delay(250);
+  }
+  assert(ready, "Local application did not start");
+  browser = await chromium.launch({ headless: true,
+    executablePath: process.env.CHROME_PATH || (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : undefined) });
+  const admin = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
+  const employee = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  admin.setDefaultTimeout(20000);
+  employee.setDefaultTimeout(20000);
+  const accountPath = role => base + "/workspace/" + fixture.org + "/" + role + "?view=account";
+  async function login(page, email, password = fixture.password) {
+    await page.goto(base + "/account/sign-in");
+    await page.getByLabel("Work email").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL("**/workspace/**");
+  }
+  async function save(page, field, value, button, message) {
+    await page.getByLabel(field, { exact: true }).fill(value);
+    await page.getByRole("button", { name: button, exact: true }).click();
+    const startsWithMessage = new RegExp("^" + message.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    await page.getByRole("status").filter({ hasText: startsWithMessage }).waitFor();
+  }
+
+  await admin.goto(base + "/preview/admin?view=account");
+  await admin.getByRole("heading", { name: "Account", exact: true }).waitFor();
+  await save(admin, "Venue name", "Demo River Café", "Save venue name", "Venue name saved.");
+  assert.equal(await admin.locator(".business strong").innerText(), "Demo River Café");
+  await admin.getByRole("button", { name: "Change password", exact: true }).click();
+  await admin.getByRole("status").filter({ hasText: "Demo only" }).waitFor();
+  await admin.getByRole("link", { name: "Employee preview", exact: true }).click();
+  await admin.getByRole("link", { name: "Account", exact: true }).click();
+  await admin.getByRole("heading", { name: "Account", exact: true }).waitFor();
+  assert.equal(await admin.getByLabel("Venue name", { exact: true }).count(), 0);
+  await save(admin, "Your name", "Alex Demo", "Save name", "Name saved.");
+  await admin.getByRole("link", { name: "Timesheets", exact: true }).click();
+  await admin.locator("summary").filter({ hasText: "Employee preview · Alex Demo" }).waitFor();
+  console.log("PASS demo: role-specific Account tabs, editable details and no real reset emails.");
+
+  await login(admin, fixture.adminEmail);
+  await admin.getByRole("link", { name: "Account", exact: true }).click();
+  await admin.getByRole("heading", { name: "Account", exact: true }).waitFor();
+  assert.equal(await admin.getByRole("link", { name: "Account", exact: true }).getAttribute("aria-current"), "page");
+  assert.equal(await admin.getByRole("link", { name: "Timesheets", exact: true }).getAttribute("aria-current"), null);
+  await save(admin, "Venue name", "River Café", "Save venue name", "Venue name saved.");
+  await admin.locator(".business strong").filter({ hasText: /^River Café$/ }).waitFor();
+  await save(admin, "Your name", "Morgan Admin", "Save name", "Name saved.");
+  await admin.reload();
+  assert.equal(await admin.getByLabel("Your name", { exact: true }).inputValue(), "Morgan Admin");
+  assert.equal(await admin.getByLabel("Email address", { exact: true }).inputValue(), fixture.adminEmail);
+  await admin.screenshot({ path: join(tmpdir(), "shiftbook-account-admin.png"), fullPage: true });
+  fixture.failNextResetEmail();
+  await admin.getByRole("button", { name: "Change password", exact: true }).click();
+  await admin.getByRole("alert").filter({ hasText: "Could not send the reset email" }).waitFor();
+  assert.equal(fixture.resendAttempts(), 1);
+  assert.equal(fixture.sentPasswordEmails().length, 0);
+  await admin.getByRole("button", { name: "Change password", exact: true }).click();
+  await admin.getByRole("alert").filter({ hasText: "wait a minute before requesting another" }).waitFor();
+  assert.equal(fixture.resendAttempts(), 1);
+  console.log("PASS Resend failures remain errors, and the cooldown prevents repeated sends.");
+
+  await login(employee, fixture.email);
+  await employee.getByRole("link", { name: "Account", exact: true }).click();
+  await employee.getByRole("heading", { name: "Account", exact: true }).waitFor();
+  assert.equal(await employee.getByLabel("Venue name", { exact: true }).count(), 0);
+  assert.equal(await employee.getByLabel("Your name", { exact: true }).inputValue(), "Alex Lee");
+  await save(employee, "Your name", "Alex Taylor", "Save name", "Name saved.");
+  await employee.reload();
+  assert.equal(await employee.getByLabel("Your name", { exact: true }).inputValue(), "Alex Taylor");
+  await employee.screenshot({ path: join(tmpdir(), "shiftbook-account-employee.png"), fullPage: true });
+  assert(await employee.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await admin.goto(base + "/workspace/" + fixture.org + "/admin?view=staff");
+  await admin.getByRole("link", { name: /Alex Taylor/ }).waitFor();
+  assert.equal((await employee.request.get(accountPath("admin"))).status(), 404);
+  assert.equal((await admin.request.get(base + "/workspace/" + fixture.harbour + "/admin?view=account")).status(), 404);
+  console.log("PASS live accounts: admin venue/name persist, employee names reach the staff directory, and role/tenant access is enforced.");
+
+  await save(employee, "Email address", "alex.updated@example.test", "Change email", "Check your current and new inboxes");
+  assert.equal(await employee.getByLabel("Email address", { exact: true }).inputValue(), fixture.email);
+  assert(fixture.emailChangeLink());
+  await employee.goto(fixture.emailChangeLink());
+  await employee.waitForURL(accountPath("employee"));
+  assert.equal(await employee.getByLabel("Email address", { exact: true }).inputValue(), "alex.updated@example.test");
+  await admin.goto(base + "/workspace/" + fixture.org + "/admin?view=staff");
+  await admin.getByRole("link", { name: /Alex Taylor/ }).click();
+  await admin.getByText("alex.updated@example.test", { exact: true }).waitFor();
+  console.log("PASS email change: pending address stays inactive until confirmation, then updates the account and employee profile.");
+
+  await employee.goto(base + "/account/reset-password");
+  assert.equal(await employee.getByLabel("New password", { exact: true }).count(), 0);
+  await employee.goto(accountPath("employee"));
+  await employee.getByRole("button", { name: "Change password", exact: true }).click();
+  await employee.getByRole("status").filter({ hasText: "Password reset link sent" }).waitFor();
+  const resetLink = fixture.passwordResetLink();
+  assert(resetLink);
+  assert.equal(fixture.sentPasswordEmails().length, 1);
+  const message = fixture.sentPasswordEmails()[0];
+  assert.deepEqual(message.to, ["alex.updated@example.test"]);
+  assert.equal(message.from, "Shiftbook <support@mail.shiftbook.com.au>");
+  assert.match(message.subject, /Shiftbook password/);
+  assert(!JSON.stringify(message).includes(fixture.env.RESEND_KEY));
+  const recovery = await browser.newPage();
+  await recovery.goto(resetLink);
+  await recovery.waitForURL(base + "/account/reset-password");
+  await recovery.getByLabel("New password", { exact: true }).fill("NewSamplePassword123!");
+  await recovery.getByLabel("Confirm new password", { exact: true }).fill("DifferentPassword123!");
+  await recovery.getByRole("button", { name: "Save new password", exact: true }).click();
+  await recovery.getByRole("alert").getByText("The passwords do not match.").waitFor();
+  await recovery.getByLabel("New password", { exact: true }).fill("NewSamplePassword123!");
+  await recovery.getByLabel("Confirm new password", { exact: true }).fill("NewSamplePassword123!");
+  await recovery.getByRole("button", { name: "Save new password", exact: true }).click();
+  await recovery.waitForURL(base + "/account/sign-in?notice=password-updated");
+  await recovery.getByRole("status").getByText("Password changed. Sign in with your new password.").waitFor();
+  await login(recovery, "alex.updated@example.test", "NewSamplePassword123!");
+  await recovery.goto(resetLink);
+  await recovery.waitForURL(base + "/account/sign-in?notice=link-expired");
+  console.log("PASS Resend recovery: correct recipient and sender, reset works in a fresh browser, new credentials work, and replay is rejected.");
+} catch (error) {
+  if (browser) {
+    for (const [i, context] of browser.contexts().entries()) {
+      const page = context.pages()[0];
+      if (page) await page.screenshot({ path: join(tmpdir(), `shiftbook-account-failure-${i}.png`), fullPage: true }).catch(() => {});
+    }
+  }
+  throw error;
+} finally {
+  await browser?.close();
+  if (next && next.exitCode === null) {
+    const closed = once(next, "exit");
+    next.kill("SIGTERM");
+    await closed;
+  }
+  await fixture.close();
+  await rm(app, { recursive: true, force: true });
+}

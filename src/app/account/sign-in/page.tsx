@@ -5,7 +5,8 @@ import { LoginForm } from "@/components/login-form";
 
 export const metadata = { title: "Sign in" };
 
-export default function SignInPage() {
+export default async function SignInPage({ searchParams }: PageProps<"/account/sign-in">) {
+  const { notice } = await searchParams;
   return (
     <div className="entry">
       <header className="topbar">
@@ -19,6 +20,8 @@ export default function SignInPage() {
             </p>
             <h1 id="sign-in-heading">Welcome back.</h1>
             <p className="lead">Sign in to your timesheet workspace.</p>
+            {notice === "password-updated" && <p className="account-notice" role="status">Password changed. Sign in with your new password.</p>}
+            {notice === "link-expired" && <p className="error" role="alert">That confirmation link is invalid or has expired. Open your Account tab to request another.</p>}
             <LoginForm />
             <div className="preview-link">
               <Link href="/preview/admin">

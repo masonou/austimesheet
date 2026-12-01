@@ -74,6 +74,20 @@ Report dates appear in the filenames. Each download reads current records, so co
 
 A report covers up to 366 days, 100 explicitly selected employees (or all), a 5,000-person directory, 5,000 completed sessions and 20,000 daily allocations. A workbook supports up to 250 employees, and downloads are limited to 12 MiB. Use CSV or a smaller selection for larger workbooks.
 
+## Account settings
+
+Both roles have an **Account** tab. Users can save their own name, request an email change and choose **Change password** to receive a reset link. Administrators can also rename the venue; the kiosk URL stays the same. The screen includes the account role, venue timezone for administrators and sign-out. Employee name changes update the existing staff directory and report name.
+
+Before deploying, apply [the account settings migration](supabase/migrations/20261202000100_account_settings.sql) and [the password reset delivery migration](supabase/migrations/20261202000200_password_reset_delivery.sql) in Supabase SQL Editor. These add scoped rename functions, synchronise the directory only when Auth commits a confirmed email change, and limit password-reset requests to one per account per minute across all venues. Administrator names use the signed-in Auth user's `full_name` metadata for display; authorisation continues to use database memberships.
+
+Set the server-only `RESEND_KEY` in local and hosting environment settings. Password-reset emails are sent directly through the [Resend email API](https://resend.com/docs/api-reference/emails/send-email), using **Shiftbook <support@mail.shiftbook.com.au>** as the sender. An optional `RESEND_FROM` overrides this address with another verified sender. Supabase generates and validates the single-use recovery tokens; the app sends HTML and plain-text messages through Resend. Keys and recovery tokens are never returned in the password-request response or logged by application code. Provider errors remain errors in the UI; they never produce a false success notice.
+
+Email-change confirmations continue to use Supabase Auth's configured email provider. Keep **Secure email change** enabled so both the current and new inboxes confirm a change. Add `https://www.shiftbook.com.au/account/confirm**` and the corresponding configured deployment origin to Auth's allowed redirect URLs. For local development, allow `http://localhost:3000/account/confirm**`. Keep Supabase's default email-change confirmation links, and open those links in the browser where the change was requested.
+
+Password-reset links can be opened in another browser or device. The reset form accepts only a verified recovery session from the last 15 minutes, requires matching passwords of 12–128 characters and applies the project's password policy. A successful change signs out the user's sessions before returning to sign-in. The public demo keeps name, email and venue changes in tab memory and sends no real emails.
+
+Run `npm test`, `npm run typecheck` and `npm run test:account-browser` to check the migration permissions, account editing, confirmed email changes, delivery failures, resend cooldown and password recovery in a fresh browser. The browser workflow explicitly redirects Resend requests to an isolated local email fixture with a dummy key; it never sends real email or changes production accounts.
+
 ## Employee dashboard password rollout
 
 A workplace PIN is six digits and is used for kiosk attendance. A dashboard login uses an email and an independent, server-generated 24-character password. An admin sees the generated email/password pair once after provisioning or a confirmed reset. Give it to the employee privately, then choose **Done**. Closing or refreshing the page or hiding the tab also clears the display. To replace a lost password, issue a new one from the employee profile. Supabase stores the password hash. Shiftbook does not store, log or offer later retrieval of the dashboard password.
