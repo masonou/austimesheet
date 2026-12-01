@@ -1088,7 +1088,65 @@ tbody tr:last-child td {
   color: #704a16;
 }
 .report-metrics {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.report-metric-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.75rem;
+}
+.weekend-hours-help {
+  display: inline-flex;
+  position: relative;
+}
+.weekend-hours-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--background);
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.weekend-hours-trigger:hover,
+.weekend-hours-trigger:focus-visible {
+  background: var(--muted);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.weekend-hours-trigger:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.metric .weekend-hours-tooltip {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 10;
+  display: grid;
+  gap: 0.55rem;
+  width: 14rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: white;
+  color: var(--foreground);
+  box-shadow: 0 8px 24px rgb(23 48 41 / 14%);
+}
+.weekend-hours-tooltip > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.weekend-hours-tooltip b {
+  font-variant-numeric: tabular-nums;
 }
 .report-person summary {
   cursor: pointer;
@@ -1123,7 +1181,7 @@ tbody tr:last-child td {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .report-metrics .metric.primary {
-    grid-column: auto;
+    grid-column: 1 / -1;
   }
   .report-person summary {
     grid-template-columns: repeat(4, minmax(0, 1fr));

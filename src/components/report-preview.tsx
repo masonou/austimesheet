@@ -1,6 +1,7 @@
 import { decimalHours, type Report } from "@/lib/reports";
 import { finishDayLabel, shiftField } from "@/lib/timesheets";
 import { Temporal } from "@js-temporal/polyfill";
+import { WeekendHoursHelp } from "@/components/weekend-hours-help";
 
 function reportDate(value: string) {
   return Temporal.PlainDate.from(value).toLocaleString("en-AU", {
@@ -33,8 +34,7 @@ export function ReportPreview({
   const metrics = [
     ["Total hours", decimalHours(hours.total)],
     ["Weekday hours", decimalHours(hours.weekday)],
-    ["Saturday hours", decimalHours(hours.saturday)],
-    ["Sunday hours", decimalHours(hours.sunday)],
+    ["Weekend hours", decimalHours(hours.saturday + hours.sunday)],
   ];
   return (
     <>
@@ -86,7 +86,12 @@ export function ReportPreview({
       <div className="metrics report-metrics">
         {metrics.map(([label, value], i) => (
           <div className={"metric" + (i === 0 ? " primary" : "")} key={label}>
-            <span>{label}</span>
+            <div className="report-metric-label">
+              <span>{label}</span>
+              {label === "Weekend hours" && (
+                <WeekendHoursHelp saturday={decimalHours(hours.saturday)} sunday={decimalHours(hours.sunday)} />
+              )}
+            </div>
             <strong>{value}</strong>
           </div>
         ))}
