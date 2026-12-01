@@ -465,7 +465,7 @@ try {
     .check();
   await admin.getByRole("button", { name: "Apply filters" }).click();
   await admin
-    .getByRole("heading", { name: "2025-11-17 – 2025-11-30" })
+    .getByRole("heading", { name: "Mon 17/11/2025 - Sun 30/11/2025" })
     .waitFor();
   await admin
     .locator(".metric.primary strong")

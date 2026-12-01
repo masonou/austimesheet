@@ -1,5 +1,15 @@
 import { decimalHours, type Report } from "@/lib/reports";
 import { finishDayLabel, shiftField } from "@/lib/timesheets";
+import { Temporal } from "@js-temporal/polyfill";
+
+function reportDate(value: string) {
+  return Temporal.PlainDate.from(value).toLocaleString("en-AU", {
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).replace(",", "");
+}
 
 export function ReportPreview({
   report,
@@ -33,7 +43,7 @@ export function ReportPreview({
       <header className="report-heading">
         <div>
           <h2>
-            {filters.first} – {filters.last}
+            {reportDate(filters.first)} - {reportDate(filters.last)}
           </h2>
           <small>{filters.zone} · Decimal hours</small>
         </div>
