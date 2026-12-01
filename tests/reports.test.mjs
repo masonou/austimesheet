@@ -191,7 +191,7 @@ test("timesheets, report previews, CSVs and Excel use the same clock minutes for
     assert.equal(elapsed(shift), minutes * 60000);
     assert.equal(r.hours.total, BigInt(minutes) * hour / 60n);
     assert.equal(decimalHours(r.hours.total), displayed);
-    const [detail] = parseCsv(reportCsv(r, "detail"));
+    const [detail] = parseCsv(reportCsv(r));
     assert.equal(detail["Clock In"], clockIn.slice(0, 5));
     assert.equal(detail["Clock Out"], "13:30");
     assert.equal(detail["Total Hours"], displayed);
@@ -255,7 +255,7 @@ function parseCsv(text) {
 }
 test("compact CSV exports use one row per shift, readable clocks, safe names and notes, and no IDs", () => {
   const r = makeReport(filters(), directory, shifts);
-  const details = parseCsv(reportCsv(r, "detail"));
+  const details = parseCsv(reportCsv(r));
   assert.equal(details.length, 2);
   assert.deepEqual(details[0], {
     Employee: a.display_name,
@@ -272,15 +272,7 @@ test("compact CSV exports use one row per shift, readable clocks, safe names and
   assert.equal(details[1].Employee, "'=TEST");
   assert.equal(details[1].Notes, "'" + shifts[1].note);
   assert.equal(details[1].Status, "Reviewed");
-  const summary = parseCsv(reportCsv(r, "summary"));
-  assert.equal(summary.length, 3);
-  assert.equal(summary[1]["Weekend Hours"], "3.00");
-  assert.equal(summary[0]["Pending Sessions"], "1");
-  for (const kind of ["detail", "summary"])
-    assert.deepEqual(
-      parseCsv(reportCsv(makeReport(filters(), [], []), kind)),
-      [],
-    );
+  assert.deepEqual(parseCsv(reportCsv(makeReport(filters(), [], []))), []);
 });
 
 const generate = (report) =>

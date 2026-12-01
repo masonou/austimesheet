@@ -52,9 +52,6 @@ export function ReportPreview({
           <a className="quiet-link" href={download + "&format=detail"}>
             Work sessions CSV
           </a>
-          <a className="quiet-link" href={download + "&format=summary"}>
-            Employee summary CSV
-          </a>
         </div>}
       </header>
       {pending > 0 && (

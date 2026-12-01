@@ -483,16 +483,12 @@ try {
     /2025-11-17-to-2025-11-30\.csv/,
   );
   assert.match(await detail.text(), /"6.00","Reviewed","Dinner service"/);
-  const summaryUrl = new URL(
-    await admin
-      .getByRole("link", { name: "Employee summary CSV" })
-      .getAttribute("href"),
-    base,
-  );
-  assert.match(
-    await (await admin.request.get(summaryUrl.href)).text(),
-    /"6.00","0.00","1","0"/,
-  );
+  assert.equal(await admin.getByRole("link", { name: "Employee summary CSV" }).count(), 0);
+  const removedExportUrl = new URL(fileUrl);
+  removedExportUrl.searchParams.set("format", "summary");
+  const removedExport = await admin.request.get(removedExportUrl.href);
+  assert.equal(removedExport.status(), 400);
+  assert.match(await removedExport.text(), /Choose Excel or Work sessions CSV/);
   const excelLink = admin.getByRole("link", {
     name: "Export Excel",
     exact: true,
@@ -517,7 +513,7 @@ try {
         row[6] === 6 && row[7] === "Reviewed" && row[8] === "Dinner service",
     ),
   );
-  for (const url of [reportUrl, fileUrl.href, summaryUrl.href, excelUrl.href]) {
+  for (const url of [reportUrl, fileUrl.href, excelUrl.href]) {
     assert.equal((await employee.request.get(url)).status(), 404);
     assert.equal(
       (

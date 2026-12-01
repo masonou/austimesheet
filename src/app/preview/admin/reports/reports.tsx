@@ -12,7 +12,7 @@ import { useDemo } from "../../demo-provider";
 
 function Downloads({ report }: { report: Report }) {
   const [error, setError] = useState("");
-  async function download(format: "xlsx" | "detail" | "summary") {
+  async function download(format: "xlsx" | "detail") {
     try {
       let blob: Blob;
       if (format === "xlsx") {
@@ -20,7 +20,7 @@ function Downloads({ report }: { report: Report }) {
           import("write-excel-file/browser"), import("@/lib/report-sheets"),
         ]);
         blob = await write(reportSheets(report, demoName, new Date()), workbookOptions).toBlob();
-      } else blob = new Blob([reportCsv(report, format)], { type: "text/csv;charset=utf-8" });
+      } else blob = new Blob([reportCsv(report)], { type: "text/csv;charset=utf-8" });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
       link.download = `shiftbook-${report.filters.first}-${report.filters.last}-${format}.${format === "xlsx" ? "xlsx" : "csv"}`;
@@ -32,7 +32,6 @@ function Downloads({ report }: { report: Report }) {
   return <div className="account">
     <button className="button" onClick={() => download("xlsx")}>Export Excel</button>
     <button className="quiet-link" onClick={() => download("detail")}>Work sessions CSV</button>
-    <button className="quiet-link" onClick={() => download("summary")}>Employee summary CSV</button>
     {error && <p role="alert">{error}</p>}
   </div>;
 }

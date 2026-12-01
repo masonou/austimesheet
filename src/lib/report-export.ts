@@ -144,7 +144,7 @@ function csvCell(value: string) {
   return '"' + value.replaceAll('"', '""') + '"';
 }
 
-export function reportCsv(report: Report, kind: "detail" | "summary") {
+export function reportCsv(report: Report) {
   const rows: string[] = [];
   let bytes = 3;
   const encoder = new TextEncoder();
@@ -158,42 +158,19 @@ export function reportCsv(report: Report, kind: "detail" | "summary") {
     rows.push(row);
   }
   const decimal = (hundredths: number) => (hundredths / 100).toFixed(2);
-  if (kind === "detail") add(["Employee", ...sessionHeadings]);
-  else
-    add([
-      ...overviewHeadings,
-      "Weekend Hours",
-      "Completed Sessions",
-      "Pending Sessions",
-    ]);
+  add(["Employee", ...sessionHeadings]);
   for (const person of exportPeople(report)) {
-    if (kind === "summary") {
-      const h = person.hours;
+    for (const shift of person.sessions) {
+      const h = shift.hours;
       add([
         person.name,
-        ...[
-          h.weekday,
-          h.saturday,
-          h.sunday,
-          h.total,
-          h.saturday + h.sunday,
-        ].map(decimal),
-        String(person.sessions.length),
-        String(person.pending),
+        displayDay(shift.day),
+        displayClock(shift.start, shift.overnight),
+        displayClock(shift.finish, shift.overnight),
+        ...[h.weekday, h.saturday, h.sunday, h.total].map(decimal),
+        shift.status,
+        shift.notes,
       ]);
-    } else {
-      for (const shift of person.sessions) {
-        const h = shift.hours;
-        add([
-          person.name,
-          displayDay(shift.day),
-          displayClock(shift.start, shift.overnight),
-          displayClock(shift.finish, shift.overnight),
-          ...[h.weekday, h.saturday, h.sunday, h.total].map(decimal),
-          shift.status,
-          shift.notes,
-        ]);
-      }
     }
   }
   return "\ufeff" + rows.join("");

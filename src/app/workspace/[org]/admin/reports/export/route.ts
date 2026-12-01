@@ -22,9 +22,9 @@ export async function GET(
     const kind = query.get("format") ?? "detail";
     if (
       query.getAll("format").length > 1 ||
-      (kind !== "xlsx" && kind !== "detail" && kind !== "summary")
+      (kind !== "xlsx" && kind !== "detail")
     )
-      throw new ReportInputError("Choose Excel or a CSV format.");
+      throw new ReportInputError("Choose Excel or Work sessions CSV.");
     const filters = reportFilters(query, zone, getWeek(undefined, zone).key);
     const report = await loadReport(
       client,
@@ -36,7 +36,7 @@ export async function GET(
     const content =
       kind === "xlsx"
         ? await reportWorkbook(report, name, new Date())
-        : reportCsv(report, kind);
+        : reportCsv(report);
     const person =
       excel && filters.ids.length === 1
         ? report.people[0].staff.display_name
@@ -49,7 +49,6 @@ export async function GET(
         : "";
     const filename =
       "shiftbook-timesheets-" +
-      (kind === "summary" ? "summary-" : "") +
       (person ? person + "-" : "") +
       filters.first +
       "-to-" +
