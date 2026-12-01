@@ -9,17 +9,12 @@
   display: grid;
   gap: 1.25rem;
 }
-.account-settings-heading h1,
 .account-reset-wrap h1 {
   font-size: 2rem;
   letter-spacing: -0.045em;
 }
-.account-settings-heading p,
 .account-setting-hint {
   color: var(--muted-foreground);
-}
-.account-settings-heading p {
-  margin-top: 0.6rem;
 }
 .account-settings-panel {
   padding: clamp(1.1rem, 3vw, 1.75rem);

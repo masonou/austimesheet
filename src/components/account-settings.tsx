@@ -72,10 +72,6 @@ export function AccountSettings({ role, name, email, pendingEmail, venueName, zo
     finally { setBusy(false); }
   }
   return <div className="account-settings">
-    <header className="account-settings-heading">
-      <h1>Account</h1>
-      <p>Manage your details and sign-in settings.</p>
-    </header>
     {role === "admin" && <section className="panel account-settings-panel" aria-labelledby="venue-settings-title">
       <div className="account-section-heading"><Building2 size={20} /><h2 id="venue-settings-title">Venue</h2></div>
       <AccountField label="Venue name" value={venueName} maxLength={120} submitLabel="Save venue name" saveAction={refresh(actions.saveVenue)} />

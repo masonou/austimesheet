@@ -57,14 +57,14 @@ try {
   }
 
   await admin.goto(base + "/preview/admin?view=account");
-  await admin.getByRole("heading", { name: "Account", exact: true }).waitFor();
+  await admin.getByRole("heading", { name: "Your details", exact: true }).waitFor();
   await save(admin, "Venue name", "Demo River Café", "Save venue name", "Venue name saved.");
   assert.equal(await admin.locator(".business strong").innerText(), "Demo River Café");
   await admin.getByRole("button", { name: "Change password", exact: true }).click();
   await admin.getByRole("status").filter({ hasText: "Demo only" }).waitFor();
   await admin.getByRole("link", { name: "Employee preview", exact: true }).click();
   await admin.getByRole("link", { name: "Account", exact: true }).click();
-  await admin.getByRole("heading", { name: "Account", exact: true }).waitFor();
+  await admin.getByRole("heading", { name: "Your details", exact: true }).waitFor();
   assert.equal(await admin.getByLabel("Venue name", { exact: true }).count(), 0);
   await save(admin, "Your name", "Alex Demo", "Save name", "Name saved.");
   await admin.getByRole("link", { name: "Timesheets", exact: true }).click();
@@ -73,7 +73,7 @@ try {
 
   await login(admin, fixture.adminEmail);
   await admin.getByRole("link", { name: "Account", exact: true }).click();
-  await admin.getByRole("heading", { name: "Account", exact: true }).waitFor();
+  await admin.getByRole("heading", { name: "Your details", exact: true }).waitFor();
   assert.equal(await admin.getByRole("link", { name: "Account", exact: true }).getAttribute("aria-current"), "page");
   assert.equal(await admin.getByRole("link", { name: "Timesheets", exact: true }).getAttribute("aria-current"), null);
   await save(admin, "Venue name", "River Café", "Save venue name", "Venue name saved.");
@@ -95,7 +95,7 @@ try {
 
   await login(employee, fixture.email);
   await employee.getByRole("link", { name: "Account", exact: true }).click();
-  await employee.getByRole("heading", { name: "Account", exact: true }).waitFor();
+  await employee.getByRole("heading", { name: "Your details", exact: true }).waitFor();
   assert.equal(await employee.getByLabel("Venue name", { exact: true }).count(), 0);
   assert.equal(await employee.getByLabel("Your name", { exact: true }).inputValue(), "Alex Lee");
   await save(employee, "Your name", "Alex Taylor", "Save name", "Name saved.");
