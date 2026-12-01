@@ -2,6 +2,7 @@ import { decimalHours, type Report } from "@/lib/reports";
 import { finishDayLabel, shiftField } from "@/lib/timesheets";
 import { Temporal } from "@js-temporal/polyfill";
 import { WeekendHoursHelp } from "@/components/weekend-hours-help";
+import { Download } from "lucide-react";
 
 function reportDate(value: string) {
   return Temporal.PlainDate.from(value).toLocaleString("en-AU", {
@@ -46,11 +47,9 @@ export function ReportPreview({
           <small>{filters.zone} · Decimal hours</small>
         </div>
         {exportControls ?? <div className="account">
-          <a className="button" href={download + "&format=xlsx"}>
-            Export Excel
-          </a>
-          <a className="quiet-link" href={download + "&format=detail"}>
-            Work sessions CSV
+          <a className="button report-export" href={download + "&format=xlsx"}>
+            <Download size={18} aria-hidden="true" />
+            Export
           </a>
         </div>}
       </header>

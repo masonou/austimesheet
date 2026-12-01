@@ -1080,6 +1080,14 @@ tbody tr:last-child td {
 .report-heading .account {
   flex-wrap: wrap;
 }
+.report-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.report-heading .report-export:hover {
+  color: white;
+}
 .report-warning {
   margin-bottom: 1rem;
   padding: 0.7rem 1rem;

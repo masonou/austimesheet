@@ -16,10 +16,10 @@ export async function verifyDemo(page) {
   await link("Reports").click();
   await page.getByRole("heading", { name: "Employee breakdown", exact: true }).waitFor();
   assert.equal(await button("Employee summary CSV").count(), 0);
-  for (const label of ["Export Excel", "Work sessions CSV"]) {
-    const [file] = await Promise.all([page.waitForEvent("download"), button(label).click()]);
-    assert.equal(await file.failure(), null);
-  }
+  assert.equal(await button("Work sessions CSV").count(), 0);
+  const [file] = await Promise.all([page.waitForEvent("download"), button("Export").click()]);
+  assert.equal(await file.failure(), null);
+  assert.match(file.suggestedFilename(), /\.xlsx$/);
   await link("Timesheets").click();
   await page.getByRole("cell", { name: "Edited demo shift" }).click();
   await button("Void session").click();

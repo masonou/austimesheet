@@ -469,12 +469,11 @@ try {
   await admin.locator(".report-person summary").click();
   await admin.getByText("Dinner service", { exact: true }).waitFor();
   const reportUrl = admin.url();
-  const fileUrl = new URL(
-    await admin
-      .getByRole("link", { name: "Work sessions CSV", exact: true })
-      .getAttribute("href"),
-    base,
-  );
+  assert.equal(await admin.getByRole("link", { name: "Work sessions CSV", exact: true }).count(), 0);
+  const excelLink = admin.getByRole("link", { name: "Export", exact: true });
+  const excelUrl = new URL(await excelLink.getAttribute("href"), base);
+  const fileUrl = new URL(excelUrl);
+  fileUrl.searchParams.set("format", "detail");
   const detail = await admin.request.get(fileUrl.href);
   assert.equal(detail.status(), 200);
   assert.match(detail.headers()["cache-control"], /no-store/);
@@ -489,11 +488,6 @@ try {
   const removedExport = await admin.request.get(removedExportUrl.href);
   assert.equal(removedExport.status(), 400);
   assert.match(await removedExport.text(), /Choose Excel or Work sessions CSV/);
-  const excelLink = admin.getByRole("link", {
-    name: "Export Excel",
-    exact: true,
-  });
-  const excelUrl = new URL(await excelLink.getAttribute("href"), base);
   const excel = await admin.request.get(excelUrl.href);
   assert.equal(excel.status(), 200);
   assert.match(excel.headers()["cache-control"], /no-store/);

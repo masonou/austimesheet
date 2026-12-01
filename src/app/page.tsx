@@ -76,7 +76,7 @@ function ExportExample() {
         <div><strong>Weekly hours</strong><small>Excel workbook</small></div>
       </div>
       <div className={styles.exportRow}><span>16–22 Nov</span><b>35h 00m</b></div>
-      <div className={styles.exportBar}><Download size={13} /> Export Excel</div>
+      <div className={styles.exportBar}><Download size={13} /> Export</div>
     </div>
   );
 }
