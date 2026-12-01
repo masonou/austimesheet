@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import styles from "./timesheet-board.module.css";
 import { SessionDialog, sessionStatus } from "./session-dialog";
 import Form from "next/form";
 import { adminPath } from "./workspace-commands";
@@ -178,7 +179,9 @@ function Status({ session }: { session: Session }) {
           ? "archived"
           : session.reviewed_at
             ? "reviewed"
-            : "pending")
+            : session.ended_at
+              ? "pending"
+              : styles.openSession)
       }
     >
       {session.reviewed_at ? <CheckCheck size={14} /> : <Hourglass size={13} />}
