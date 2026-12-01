@@ -1,24 +1,56 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { isAuthWeakPasswordError, type AuthError } from "@supabase/supabase-js";
 import { sameOrigin } from "@/lib/kiosk/server";
 import { clearPasswordRecovery, passwordRecoverySession } from "@/lib/password-recovery-session";
+import { validateResetPassword, type ResetPasswordError } from "@/lib/reset-password-validation";
 
-export async function resetPassword(_: string, fields: FormData) {
-  if (!(await sameOrigin())) return "Request unavailable.";
+const expiredSession = "Your password reset session has ended. Request a new link from your Account tab.";
+
+function authPasswordError(error: AuthError): ResetPasswordError {
+  if (isAuthWeakPasswordError(error)) {
+    const { reasons } = error;
+    if (reasons.includes("pwned")) {
+      return { field: "password", message: "This password has appeared in a data breach. Choose a different one." };
+    }
+    if (reasons.includes("length")) {
+      const minimum = error.message.match(/\bat least (\d+) characters\b/)?.[1];
+      return { field: "password", message: minimum ? `Use at least ${minimum} characters.` : "Choose a longer password." };
+    }
+    if (reasons.includes("characters")) {
+      return { field: "password", message: "Your sign-in settings require a mix of character types. Try a password with uppercase and lowercase letters, a number and a symbol." };
+    }
+    return { field: "password", message: "This password was rejected by your sign-in settings. Choose a different one." };
+  }
+  switch (error.code) {
+    case "same_password":
+      return { field: "password", message: "Choose a password that differs from your current one." };
+    case "session_expired":
+    case "session_not_found":
+    case "reauthentication_needed":
+    case "bad_jwt":
+      return { message: expiredSession };
+    case "over_request_rate_limit":
+      return { message: "Too many attempts. Wait a moment before trying again." };
+    default:
+      return { message: "We couldn’t save your password right now. Try again in a moment." };
+  }
+}
+
+export async function resetPassword(_: ResetPasswordError | null, fields: FormData): Promise<ResetPasswordError> {
+  if (!(await sameOrigin())) return { message: "Refresh this page before trying again." };
   const recovery = await passwordRecoverySession();
-  if (!recovery)
-    return "This reset link has expired. Request a new link from your Account tab.";
+  if (!recovery) return { message: expiredSession };
   const { client } = recovery;
-  const password = fields.get("password"), confirmation = fields.get("confirmation");
-  if (typeof password !== "string" || password.length < 12 || password.length > 128)
-    return "Choose a password between 12 and 128 characters.";
-  if (password !== confirmation) return "The passwords do not match.";
+  const submittedPassword = fields.get("password");
+  const submittedConfirmation = fields.get("confirmation");
+  const password = typeof submittedPassword === "string" ? submittedPassword : "";
+  const confirmation = typeof submittedConfirmation === "string" ? submittedConfirmation : "";
+  const validationError = validateResetPassword(password, confirmation);
+  if (validationError) return validationError;
   const { error } = await client.auth.updateUser({ password });
-  if (error) return error.code === "weak_password"
-    ? "Choose a stronger password that meets your workplace’s password requirements."
-    : error.code === "same_password" ? "Choose a different password from your current one."
-    : "Could not change your password. Please request a new reset link and try again.";
+  if (error) return authPasswordError(error);
   await clearPasswordRecovery();
   await client.auth.signOut({ scope: "global" });
   redirect("/account/sign-in?notice=password-updated");

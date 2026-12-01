@@ -308,7 +308,13 @@ export async function browserFixture() {
             emailLink = callback.href;
             for (const account of accounts.values()) if (account.id === user.id) account.new_email = body.email;
           }
-          if (body.password) passwords.set(user.email, body.password);
+          if (body.password) {
+            if (body.password === passwords.get(user.email)) return send(422, { code: "same_password", message: "Password was reused" });
+            if (body.password === "fixtureBreachedPassword!") return send(422, {
+              code: "weak_password", message: "Password is known to be weak", weak_password: { reasons: ["pwned"] },
+            });
+            passwords.set(user.email, body.password);
+          }
         }
         return send(200, user);
       }

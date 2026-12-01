@@ -152,21 +152,52 @@ try {
   await recovery.context().addCookies([ticket]);
   await recovery.reload();
   await recovery.getByLabel("New password", { exact: true }).waitFor();
-  await recovery.getByLabel("New password", { exact: true }).fill("NewSamplePassword123!");
-  await recovery.getByLabel("Confirm new password", { exact: true }).fill("DifferentPassword123!");
-  await recovery.getByRole("button", { name: "Save new password", exact: true }).click();
-  await recovery.getByRole("alert").getByText("The passwords do not match.").waitFor();
-  await recovery.getByLabel("New password", { exact: true }).fill("NewSamplePassword123!");
-  await recovery.getByLabel("Confirm new password", { exact: true }).fill("NewSamplePassword123!");
-  await recovery.getByRole("button", { name: "Save new password", exact: true }).click();
+  const password = recovery.getByLabel("New password", { exact: true });
+  const confirmation = recovery.getByLabel("Confirm new password", { exact: true });
+  const savePassword = recovery.getByRole("button", { name: "Save new password", exact: true });
+  await savePassword.click();
+  await recovery.getByRole("alert").getByText("Enter a new password.").waitFor();
+  await password.fill("glass train wild amber comet");
+  await savePassword.click();
+  await recovery.getByRole("alert").getByText("Enter your new password again.").waitFor();
+  await confirmation.fill("Short123");
+  await savePassword.click();
+  const mismatch = recovery.getByRole("alert").filter({ hasText: "The passwords do not match." });
+  await mismatch.waitFor();
+  assert.equal(await confirmation.getAttribute("aria-invalid"), "true");
+  const errorLayout = await mismatch.evaluate(alert => {
+    const icon = alert.querySelector("svg").getBoundingClientRect();
+    const text = alert.querySelector("span").getBoundingClientRect();
+    return { inline: icon.right < text.left && icon.top < text.bottom && icon.bottom > text.top,
+      color: getComputedStyle(alert).color };
+  });
+  assert.deepEqual(errorLayout, { inline: true, color: "rgb(180, 35, 24)" });
+  await recovery.setViewportSize({ width: 390, height: 844 });
+  assert(await recovery.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await recovery.screenshot({ path: join(tmpdir(), "shiftbook-reset-validation.png"), fullPage: true });
+  await password.fill("é".repeat(37));
+  await confirmation.fill("é".repeat(37));
+  await savePassword.click();
+  await recovery.getByRole("alert").getByText(/limit is 72 bytes/).waitFor();
+  await password.fill(fixture.password);
+  await confirmation.fill(fixture.password);
+  await savePassword.click();
+  await recovery.getByRole("alert").getByText("Choose a password that differs from your current one.").waitFor();
+  await password.fill("fixtureBreachedPassword!");
+  await confirmation.fill("fixtureBreachedPassword!");
+  await savePassword.click();
+  await recovery.getByRole("alert").getByText(/password has appeared in a data breach/).waitFor();
+  await password.fill("vR8!fL2#x");
+  await confirmation.fill("vR8!fL2#x");
+  await savePassword.click();
   await recovery.waitForURL(base + "/account/sign-in?notice=password-updated");
   await recovery.getByRole("status").getByText("Password changed. Sign in with your new password.").waitFor();
   assert.equal((await recovery.context().cookies(base + "/account/reset-password"))
     .some(cookie => cookie.name === "shiftbook-password-recovery"), false);
-  await login(recovery, "alex.updated@example.test", "NewSamplePassword123!");
+  await login(recovery, "alex.updated@example.test", "vR8!fL2#x");
   await recovery.goto(resetLink);
   await recovery.waitForURL(base + "/account/sign-in?notice=link-expired");
-  console.log("PASS Resend recovery: actual OTP claims work, HEAD leaves the link usable, tickets reject tampering and other sessions, new credentials work, and replay is rejected.");
+  console.log("PASS Resend recovery: inline errors, passwords below 12 characters, new credentials, and recovery session protections.");
 } catch (error) {
   if (browser) {
     for (const [i, context] of browser.contexts().entries()) {

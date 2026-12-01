@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CalendarDays, Clock3, PanelsTopLeft } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { LoginForm } from "@/components/login-form";
+import { AccountError } from "@/components/account-error";
 
 export const metadata = { title: "Sign in" };
 
@@ -21,8 +22,8 @@ export default async function SignInPage({ searchParams }: PageProps<"/account/s
             <h1 id="sign-in-heading">Welcome back.</h1>
             <p className="lead">Sign in to your timesheet workspace.</p>
             {notice === "password-updated" && <p className="account-notice" role="status">Password changed. Sign in with your new password.</p>}
-            {notice === "link-expired" && <p className="error" role="alert">That confirmation link is invalid, expired, or already used. Open your Account tab to request another.</p>}
-            {notice === "reset-session-error" && <p className="error" role="alert">Your link was verified, but we couldn’t start the password-reset session. Please request another link from your Account tab.</p>}
+            {notice === "link-expired" && <AccountError message="That confirmation link is invalid, expired, or already used. Open your Account tab to request another." />}
+            {notice === "reset-session-error" && <AccountError message="Your link was verified, but we couldn’t start the password reset session. Request another link from your Account tab." />}
             <LoginForm />
             <div className="preview-link">
               <Link href="/preview/admin">
