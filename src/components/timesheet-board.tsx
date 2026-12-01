@@ -17,6 +17,7 @@ import {
   ChevronRight,
   Clock3,
   Hourglass,
+  Users,
 } from "lucide-react";
 import type { Role } from "@/lib/workspace";
 import { searchEmployees } from "@/lib/employee-search";
@@ -276,7 +277,7 @@ export function TimesheetBoard({
         </div>
         <div className="metric">
           <span>
-            {admin ? <Clock3 /> : <CalendarDays />}
+            {admin ? <Users /> : <CalendarDays />}
             {admin ? "Working now" : "Work sessions"}
           </span>
           <strong>{admin ? workingNow : rows.filter((s) => !s.voided_at).length}</strong>
