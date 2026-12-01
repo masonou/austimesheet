@@ -117,7 +117,9 @@ export function KioskAdmin({
                       required
                     />
                     <div className="flex flex-wrap gap-2">
-                      <Button type="submit" disabled={busy}>Save name</Button>
+                      <Button type="submit" disabled={busy}>
+                        Save name
+                      </Button>
                       <Button
                         className="button-secondary"
                         type="button"
@@ -131,7 +133,9 @@ export function KioskAdmin({
                 ) : (
                   <div className={styles.deviceHeading}>
                     <strong>{d.name}</strong>
-                    <span className={"status " + (active ? "reviewed" : "archived")}>
+                    <span
+                      className={"status " + (active ? "reviewed" : "archived")}
+                    >
                       {status}
                     </span>
                   </div>
@@ -159,12 +163,23 @@ export function KioskAdmin({
                 )}
                 {confirm === d.id ? (
                   <div className="grid gap-3">
-                    <p>Delete this kiosk permanently? Recorded shifts will be kept.</p>
+                    <p>
+                      Delete this kiosk permanently? Recorded shifts will be
+                      kept.
+                    </p>
                     <div className="flex flex-wrap gap-2">
-                      <Button className={styles.deleteButton} disabled={busy} onClick={() => remove(d.id)}>
+                      <Button
+                        className={styles.deleteButton}
+                        disabled={busy}
+                        onClick={() => remove(d.id)}
+                      >
                         Confirm deletion
                       </Button>
-                      <Button className="button-secondary" disabled={busy} onClick={() => setConfirm("")}>
+                      <Button
+                        className="button-secondary"
+                        disabled={busy}
+                        onClick={() => setConfirm("")}
+                      >
                         Cancel
                       </Button>
                     </div>
@@ -183,6 +198,15 @@ export function KioskAdmin({
           );
         })}
       </section>
+      <details className={styles.help}>
+        <summary>How kiosks work</summary>
+        <p>
+          A kiosk is a shared tablet or computer. Select Open Kiosk on that
+          device and activate it with your admin login. You only need to
+          activate it once. Staff then use their PIN to clock in and out. Their
+          hours appear in Timesheets.
+        </p>
+      </details>
     </>
   );
 }

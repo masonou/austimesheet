@@ -1,3 +1,21 @@
+.help {
+  margin-top: 1.5rem;
+  padding-block: 0.5rem;
+  width: 100%;
+}
+
+.help summary {
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.help p {
+  margin-top: 0.75rem;
+  color: var(--muted-foreground);
+  line-height: 1.6;
+}
+
 .deviceHeading {
   display: flex;
   align-items: center;
