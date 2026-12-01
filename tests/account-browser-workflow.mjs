@@ -134,8 +134,24 @@ try {
   assert.match(message.subject, /Shiftbook password/);
   assert(!JSON.stringify(message).includes(fixture.env.RESEND_KEY));
   const recovery = await browser.newPage();
+  // Email clients may probe links with HEAD. This must not consume the token.
+  const probe = await recovery.request.head(resetLink);
+  assert.equal(probe.status(), 204);
   await recovery.goto(resetLink);
   await recovery.waitForURL(base + "/account/reset-password");
+  const ticket = (await recovery.context().cookies(base + "/account/reset-password"))
+    .find(cookie => cookie.name === "shiftbook-password-recovery");
+  assert(ticket?.httpOnly);
+  // An ordinary session for the same user cannot borrow recovery permission.
+  await employee.context().addCookies([ticket]);
+  await employee.goto(base + "/account/reset-password");
+  assert.equal(await employee.getByLabel("New password", { exact: true }).count(), 0);
+  await recovery.context().addCookies([{ ...ticket, value: ticket.value + "x" }]);
+  await recovery.reload();
+  assert.equal(await recovery.getByLabel("New password", { exact: true }).count(), 0);
+  await recovery.context().addCookies([ticket]);
+  await recovery.reload();
+  await recovery.getByLabel("New password", { exact: true }).waitFor();
   await recovery.getByLabel("New password", { exact: true }).fill("NewSamplePassword123!");
   await recovery.getByLabel("Confirm new password", { exact: true }).fill("DifferentPassword123!");
   await recovery.getByRole("button", { name: "Save new password", exact: true }).click();
@@ -145,10 +161,12 @@ try {
   await recovery.getByRole("button", { name: "Save new password", exact: true }).click();
   await recovery.waitForURL(base + "/account/sign-in?notice=password-updated");
   await recovery.getByRole("status").getByText("Password changed. Sign in with your new password.").waitFor();
+  assert.equal((await recovery.context().cookies(base + "/account/reset-password"))
+    .some(cookie => cookie.name === "shiftbook-password-recovery"), false);
   await login(recovery, "alex.updated@example.test", "NewSamplePassword123!");
   await recovery.goto(resetLink);
   await recovery.waitForURL(base + "/account/sign-in?notice=link-expired");
-  console.log("PASS Resend recovery: correct recipient and sender, reset works in a fresh browser, new credentials work, and replay is rejected.");
+  console.log("PASS Resend recovery: actual OTP claims work, HEAD leaves the link usable, tickets reject tampering and other sessions, new credentials work, and replay is rejected.");
 } catch (error) {
   if (browser) {
     for (const [i, context] of browser.contexts().entries()) {

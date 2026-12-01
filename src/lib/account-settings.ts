@@ -12,7 +12,8 @@ export const validAccountName = (value: unknown): value is string =>
 export const validAccountEmail = (value: unknown): value is string =>
   typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
-// Only a recent, verified recovery session may set a password without the old one.
+// Legacy PKCE recovery flows can identify their method in verified claims.
+// POST /verify uses `otp` instead; reset authorisation uses a signed ticket.
 export function recentPasswordRecovery(claims: Record<string, unknown> | undefined, now = Date.now()) {
   return Array.isArray(claims?.amr) && claims.amr.some((item: unknown) => {
     if (!item || typeof item !== "object") return false;

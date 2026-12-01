@@ -1,16 +1,13 @@
 import Link from "next/link";
 import { Brand } from "@/components/brand";
-import { serverClient } from "@/lib/supabase/server";
-import { recentPasswordRecovery } from "@/lib/account-settings";
+import { passwordRecoverySession } from "@/lib/password-recovery-session";
 import { ResetPasswordForm } from "./reset-form";
 
 export const metadata = { title: "Choose a new password" };
 export const dynamic = "force-dynamic";
 
 export default async function ResetPasswordPage() {
-  const client = await serverClient();
-  const { data, error } = await client.auth.getClaims();
-  const recovery = !error && recentPasswordRecovery(data?.claims);
+  const recovery = await passwordRecoverySession();
   return <div className="workspace">
     <header className="topbar"><Brand /></header>
     <main className="account-reset-wrap">

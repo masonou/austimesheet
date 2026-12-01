@@ -201,7 +201,8 @@ export async function browserFixture() {
         if (body.type !== "recovery" || !recovery || recovery.expires < Date.now()) return send(403, { message: "Invalid recovery token" });
         recoveryTokens.delete(body.token_hash);
         const address = [...ids.keys()].find(email => ids.get(email) === recovery.id);
-        return send(200, await issue(address, "recovery"));
+        // Supabase's POST /verify issues an OTP session, including for recovery.
+        return send(200, await issue(address, "otp"));
       }
       if (path === "/auth/v1/token") {
         if (new URL(req.url, "http://localhost").searchParams.get("grant_type") === "pkce") {

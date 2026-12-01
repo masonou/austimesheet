@@ -2,18 +2,14 @@
 
 import { redirect } from "next/navigation";
 import { sameOrigin } from "@/lib/kiosk/server";
-import { serverClient } from "@/lib/supabase/server";
-import { recentPasswordRecovery } from "@/lib/account-settings";
+import { clearPasswordRecovery, passwordRecoverySession } from "@/lib/password-recovery-session";
 
 export async function resetPassword(_: string, fields: FormData) {
   if (!(await sameOrigin())) return "Request unavailable.";
-  const client = await serverClient();
-  const { data, error: claimsError } = await client.auth.getClaims();
-  if (claimsError || !recentPasswordRecovery(data?.claims))
+  const recovery = await passwordRecoverySession();
+  if (!recovery)
     return "This reset link has expired. Request a new link from your Account tab.";
-  const { data: { user }, error: userError } = await client.auth.getUser();
-  if (userError || !user || user.id !== data?.claims.sub)
-    return "Please request a new password reset link.";
+  const { client } = recovery;
   const password = fields.get("password"), confirmation = fields.get("confirmation");
   if (typeof password !== "string" || password.length < 12 || password.length > 128)
     return "Choose a password between 12 and 128 characters.";
@@ -23,6 +19,7 @@ export async function resetPassword(_: string, fields: FormData) {
     ? "Choose a stronger password that meets your workplace’s password requirements."
     : error.code === "same_password" ? "Choose a different password from your current one."
     : "Could not change your password. Please request a new reset link and try again.";
+  await clearPasswordRecovery();
   await client.auth.signOut({ scope: "global" });
   redirect("/account/sign-in?notice=password-updated");
 }

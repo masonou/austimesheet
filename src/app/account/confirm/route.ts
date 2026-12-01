@@ -3,6 +3,15 @@ import { serverClient } from "@/lib/supabase/server";
 import { requestOrigin } from "@/lib/hosts";
 import { validUuid } from "@/lib/kiosk/server";
 import { recentPasswordRecovery } from "@/lib/account-settings";
+import { markPasswordRecovery } from "@/lib/password-recovery-session";
+
+// Next otherwise runs GET for HEAD requests, consuming a single-use email token.
+export async function HEAD(request: Request) {
+  return new Response(null, {
+    status: requestOrigin(request.headers, "app") ? 204 : 404,
+    headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" },
+  });
+}
 
 export async function GET(request: Request) {
   const origin = requestOrigin(request.headers, "app");
@@ -13,18 +22,20 @@ export async function GET(request: Request) {
   const token = query.get("token_hash");
   if (token && query.get("type") === "recovery" && query.getAll("token_hash").length === 1 && query.getAll("type").length === 1 && !code) {
     const client = await serverClient();
-    const { error } = await client.auth.verifyOtp({ token_hash: token, type: "recovery" });
+    const { data, error } = await client.auth.verifyOtp({ token_hash: token, type: "recovery" });
     if (!error) {
-      const { data, error: claimsError } = await client.auth.getClaims();
-      if (!claimsError && recentPasswordRecovery(data?.claims)) target = "/account/reset-password";
+      target = data.user && await markPasswordRecovery(client, data.user.id, origin)
+        ? "/account/reset-password" : "/account/sign-in?notice=reset-session-error";
     }
   } else if (code && query.getAll("code").length === 1 && !token) {
     const client = await serverClient();
-    const { error } = await client.auth.exchangeCodeForSession(code);
+    const { data: exchanged, error } = await client.auth.exchangeCodeForSession(code);
     if (!error) {
       if (query.get("flow") === "recovery") {
         const { data, error: claimsError } = await client.auth.getClaims();
-        if (!claimsError && recentPasswordRecovery(data?.claims)) target = "/account/reset-password";
+        if (!claimsError && recentPasswordRecovery(data?.claims) && exchanged.user &&
+          await markPasswordRecovery(client, exchanged.user.id, origin)) target = "/account/reset-password";
+        else target = "/account/sign-in?notice=reset-session-error";
       } else {
         const org = query.get("org"), role = query.get("role");
         target = validUuid(org) && (role === "admin" || role === "employee")
