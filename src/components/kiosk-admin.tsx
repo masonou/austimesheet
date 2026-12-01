@@ -56,7 +56,7 @@ export function KioskAdmin({
       </p>
       <p className="lead">
         <Link
-          className="quiet-link"
+          className={styles.openKiosk}
           href={kioskUrl}
           target={org === "demo" ? undefined : "_blank"}
           rel="noopener noreferrer"

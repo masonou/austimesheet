@@ -1,3 +1,20 @@
+.openKiosk {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  padding: 1rem 1.25rem;
+  border-radius: 0.65rem;
+  background: #247a55;
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.openKiosk:hover {
+  background: #1c6043;
+  color: #fff;
+}
+
 .deleteButton.deleteButton {
   background: #982f34;
   color: #fff;
