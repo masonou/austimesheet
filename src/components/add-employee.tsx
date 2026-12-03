@@ -4,14 +4,12 @@ import { useWorkspaceCommands, adminPath } from "./workspace-commands";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
-import { useIssuedPassword } from "./issued-password";
 import { PinChoice } from "./pin-choice";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
 export function AddEmployee({ org }: { org: string }) {
   const { createEmployee } = useWorkspaceCommands();
-  const { showPassword, notice } = useIssuedPassword();
   const dialog = useRef<HTMLDialogElement>(null);
   const [id, setId] = useState(""),
     [manual, setManual] = useState(false);
@@ -28,7 +26,6 @@ export function AddEmployee({ org }: { org: string }) {
           setError("");
           setManual(false);
           setAdded(null);
-          showPassword();
           setId(crypto.randomUUID());
         }}
       >
@@ -45,7 +42,6 @@ export function AddEmployee({ org }: { org: string }) {
           </Link>
         </p>
       )}
-      {notice}
       {id && (
         <dialog
           className="shift-dialog"
@@ -69,7 +65,6 @@ export function AddEmployee({ org }: { org: string }) {
               try {
                 const r = await createEmployee(org, id, fields);
                 if (r.message) {
-                  showPassword(r.credentials);
                   setAdded({ id, message: r.message });
                   setId("");
                 } else
@@ -97,7 +92,7 @@ export function AddEmployee({ org }: { org: string }) {
               />
             </label>
             <small>
-              Add an email to generate a separate dashboard password.
+              Add an email to send an invitation with their PIN and a link to choose a dashboard password.
             </small>
             <PinChoice manual={manual} onChange={setManual} />
             {error && <p role="alert">{error}</p>}

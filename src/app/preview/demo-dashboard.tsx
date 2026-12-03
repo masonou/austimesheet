@@ -41,7 +41,7 @@ export function DemoDashboard({ role, query }: {
         if (!employee) { setLoginError("Check the demo employee credentials and active status."); return; }
         setEmployeeId(employee.id); setLoginError(""); event.currentTarget.reset();
       }}>
-        <p>Try credentials issued from an employee’s demo profile.</p>
+        <p>Use the sample employee login to explore this view.</p>
         <label>Demo employee email<input name="email" type="email" required /></label>
         <label>Demo dashboard password<input name="password" type="password" autoComplete="off" required /></label>
         <button className="button">Switch employee</button>
@@ -54,7 +54,7 @@ export function DemoDashboard({ role, query }: {
       kiosks ? <KioskAdmin org="demo" devices={demo.devices} kioskUrl="/preview/kiosk" zone={demoZone} asOf={demo.now().getTime()} /> :
       directory && person ? <EmployeeProfile key={person.id} org="demo" profile={{
         id: person.id, active: person.active, name: person.display_name, email: person.email,
-        accountStatus: person.email ? "Linked" : "Kiosk only", pinStatus: "assigned", canManageLogin: true,
+        accountStatus: person.invitationPending ? "Invitation pending" : person.email ? "Linked" : "Kiosk only", pinStatus: "assigned", canManageLogin: true,
       }} /> :
       directory ? <StaffList org="demo" staff={demo.staff} /> :
       <TimesheetBoard {...{ role, base, staff, sessions, week }} zone={demoZone} sessionId={typeof query.session === "string" ? query.session : undefined} asOf={demo.now().getTime()}

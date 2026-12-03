@@ -7,8 +7,6 @@ import Link from "next/link";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 
-import type { IssuedCredentials } from "@/lib/employee-login";
-import { useIssuedPassword } from "./issued-password";
 import { PinChoice } from "./pin-choice";
 
 
@@ -29,7 +27,6 @@ export function EmployeeProfile({
   profile: Profile;
 }) {
   const { assignPin, revealPin, renameEmployee, manageLogin, setEmployeeActive } = useWorkspaceCommands();
-  const { showPassword, notice } = useIssuedPassword();
   const [editor, setEditor] = useState<
     "name" | "pin" | "login" | "reset" | "status" | null
   >(null);
@@ -51,7 +48,6 @@ export function EmployeeProfile({
   }, [pin]);
   const edit = (which: typeof editor) => {
     setPin("");
-    showPassword();
     setEditor(which);
     setMessage("");
   };
@@ -80,7 +76,7 @@ export function EmployeeProfile({
     setPin("");
     setMessage("");
     try {
-      const r: { error?: string; credentials?: IssuedCredentials } =
+      const r: { error?: string; message?: string } =
         editor === "name"
           ? await renameEmployee(org, p.id, String(fields.get("name") ?? ""))
           : editor === "login" || editor === "reset"
@@ -89,7 +85,7 @@ export function EmployeeProfile({
                 p.id,
                 editor === "reset"
                   ? "reset"
-                  : p.accountStatus === "Linked"
+                  : p.accountStatus !== "Kiosk only"
                     ? "email"
                     : "enable",
                 String(fields.get("email") ?? ""),
@@ -103,17 +99,16 @@ export function EmployeeProfile({
                 );
       if (r.error) setMessage(r.error);
       else {
-        showPassword(r.credentials);
         form.reset();
         setEditor(null);
         setMessage(
-          editor === "pin"
+          r.message ?? (editor === "pin"
             ? "PIN saved. Use Reveal PIN to view it."
             : editor === "login" || editor === "reset"
               ? "Dashboard login updated."
               : editor === "status"
                 ? "Employee status updated."
-                : "Name saved.",
+                : "Name saved."),
         );
       }
     } catch {
@@ -175,19 +170,18 @@ export function EmployeeProfile({
                   ? "Enable dashboard access"
                   : "Change login email"}
               </button>
-              {p.accountStatus === "Linked" && (
+              {p.accountStatus !== "Kiosk only" && (
                 <button
                   className="quiet-link"
                   disabled={busy}
                   onClick={() => edit("reset")}
                 >
-                  Reset dashboard password
+                  {p.accountStatus === "Invitation pending" ? "Resend invitation" : "Send password reset"}
                 </button>
               )}
             </div>
           )}
         </div>
-        {notice}
         <div className="profile-line">
           <div>
             <small>Assigned PIN</small>
@@ -254,8 +248,9 @@ export function EmployeeProfile({
               <PinChoice manual={manual} onChange={setManual} />
             ) : editor === "reset" ? (
               <p>
-                Replace the dashboard password for {p.email}? The new password
-                will be shown once.
+                {p.accountStatus === "Invitation pending"
+                  ? `Resend the invitation to ${p.email}? It includes their kiosk PIN and a link to choose their password.`
+                  : `Send a password reset link to ${p.email}? Their current password will keep working until they choose a new one.`}
               </p>
             ) : editor === "login" ? (
               <label>
@@ -280,7 +275,7 @@ export function EmployeeProfile({
                 {editor === "name"
                   ? "Save name"
                   : editor === "reset"
-                    ? "Confirm password reset"
+                    ? p.accountStatus === "Invitation pending" ? "Send invitation" : "Send reset link"
                     : editor === "login"
                       ? "Save login email"
                       : editor === "status"

@@ -5,6 +5,7 @@ import { isAuthWeakPasswordError, type AuthError } from "@supabase/supabase-js";
 import { sameOrigin } from "@/lib/kiosk/server";
 import { clearPasswordRecovery, passwordRecoverySession } from "@/lib/password-recovery-session";
 import { validateResetPassword, type ResetPasswordError } from "@/lib/reset-password-validation";
+import { serviceClient } from "@/lib/supabase/service";
 
 const expiredSession = "Your password reset session has ended. Request a new link from your Account tab.";
 
@@ -50,7 +51,16 @@ export async function resetPassword(_: ResetPasswordError | null, fields: FormDa
   const validationError = validateResetPassword(password, confirmation);
   if (validationError) return validationError;
   const { error } = await client.auth.updateUser({ password });
-  if (error) return authPasswordError(error);
+  if (error && !(recovery.invitation && error.code === "same_password")) return authPasswordError(error);
+  if (recovery.invitation) {
+    const { data: org, error: activationError } = await serviceClient().rpc("accept_dashboard_invitation", {
+      target: recovery.user.id, invitation: recovery.invitation.nonce, setup_session: recovery.sessionId,
+    }).retry(false);
+    if (activationError || typeof org !== "string")
+      return { message: "Your password was saved, but account setup could not be confirmed. Try signing in. If you still can’t access your account, ask your administrator to resend your invitation." };
+    await clearPasswordRecovery();
+    redirect(`/workspace/${org}/employee`);
+  }
   await clearPasswordRecovery();
   await client.auth.signOut({ scope: "global" });
   redirect("/account/sign-in?notice=password-updated");

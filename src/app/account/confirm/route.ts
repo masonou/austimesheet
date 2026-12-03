@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     const client = await serverClient();
     const { data, error } = await client.auth.verifyOtp({ token_hash: token, type: "recovery" });
     if (!error) {
-      target = data.user && await markPasswordRecovery(client, data.user.id, origin)
+      target = data.user && await markPasswordRecovery(client, data.user.id, origin, query.get("invitation"))
         ? "/account/reset-password" : "/account/sign-in?notice=reset-session-error";
     }
   } else if (code && query.getAll("code").length === 1 && !token) {

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { validateResetPassword } from "@/lib/reset-password-validation";
 
-export function ResetPasswordForm() {
+export function ResetPasswordForm({ invitation = false }: { invitation?: boolean }) {
   const [serverError, action, busy] = useActionState(resetPassword, null);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -52,7 +52,7 @@ export function ResetPasswordForm() {
       {confirmationError && <AccountError id="confirm-password-error" message={confirmationError} />}
 
       {error && !error.field && <AccountError message={error.message} />}
-      <Button disabled={busy}>{busy ? "Changing password…" : "Save new password"}</Button>
+      <Button disabled={busy}>{busy ? invitation ? "Creating account…" : "Changing password…" : invitation ? "Create account" : "Save new password"}</Button>
     </form>
   );
 }

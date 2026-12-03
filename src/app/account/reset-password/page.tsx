@@ -13,10 +13,11 @@ export default async function ResetPasswordPage() {
     <header className="topbar"><Brand /></header>
     <main className="account-reset-wrap">
       <section className="panel account-settings-panel">
-        <h1>{recovery ? "Choose a new password" : "Request a new reset link"}</h1>
-        {recovery ? <ResetPasswordForm /> : <>
-          <AccountError message="Your password reset session is missing or has ended. Request a new link from your Account tab." />
-          <Link className="quiet-link" href="/workspace">Return to your workspace</Link>
+        <h1>{recovery?.invitation ? "Create your account" : recovery ? "Choose a new password" : "Request a new link"}</h1>
+        {recovery?.invitation && <p className="account-setting-hint">Welcome, {recovery.invitation.name}. Choose a password to access your timesheets at {recovery.invitation.venue}.</p>}
+        {recovery ? <ResetPasswordForm invitation={!!recovery.invitation} /> : <>
+          <AccountError message="This password setup session is missing or has ended. Use Forgot password, or ask your administrator to resend your invitation." />
+          <Link className="quiet-link" href="/account/sign-in">Back to sign in</Link>
         </>}
       </section>
     </main>

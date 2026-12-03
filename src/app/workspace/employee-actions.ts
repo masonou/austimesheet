@@ -1,6 +1,6 @@
 "use server";
 
-import { changeLogin, type IssuedCredentials } from "@/lib/employee-login";
+import { changeLogin } from "@/lib/employee-login";
 import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/workspace";
 import { sameOrigin, validUuid, employeePinValues } from "@/lib/kiosk/server";
@@ -43,7 +43,6 @@ export async function createEmployee(
       .retry(false);
     if (!error) {
       let message = created ? "Employee added." : "Employee already added.";
-      let credentials: IssuedCredentials | undefined;
       if (email) {
         const profile = await client.rpc("employee_profile", {
           org,
@@ -54,19 +53,18 @@ export async function createEmployee(
         if (profile.data?.accountStatus === "Kiosk only") {
           try {
             const result = await changeLogin(org, id, userId, "enable", email);
-            credentials = result.credentials;
             message += result.error
               ? " " +
                 result.error +
                 " Open the profile to check dashboard access."
-              : " Dashboard access enabled.";
+              : " " + result.message;
           } catch {
             message += " Open the profile to check dashboard access.";
           }
         }
       }
       refresh(org);
-      return { message, credentials };
+      return { message };
     }
     if (
       error.code === "23505" &&
@@ -112,6 +110,8 @@ export async function manageLogin(
       kind,
       email.trim().toLowerCase(),
     );
+  } catch {
+    return { error: "The email could not be sent. Refresh the profile, then resend the invitation or password reset." };
   } finally {
     refresh(org);
   }

@@ -58,7 +58,7 @@ const profile = (f, id) => asUser(f.admin, "employee_profile", [f.org, id]);
 
 const stage = (f, e, operation, address, actor = f.admin) =>
   service("prepare_dashboard_login", [f.org, e.id, actor, operation, address]);
-async function provision(op, uid = op.userId) {
+async function provision(op, uid = op.userId, invitation = false) {
   await db.transaction(async (tx) => {
     await tx.query(
       "insert into auth.users(id,email,encrypted_password) values($1,$2,'supabase-hash')",
@@ -66,10 +66,50 @@ async function provision(op, uid = op.userId) {
     );
     await tx.query(
       "update auth.users set raw_app_meta_data=$1,email_confirmed_at=now() where id=$2",
-      [{ shiftbook_dashboard_change: op.nonce }, uid],
+      [{ shiftbook_dashboard_change: op.nonce, ...(invitation ? { shiftbook_employee_invitation: true } : {}) }, uid],
     );
   });
 }
+
+test("new employee invitations keep access pending, restrict sends and activate only the current active invitation", async () => {
+  const f = await workplace(db), other = await workplace(db), e = await create(f);
+  const op = await stage(f, e, "enable", "invited@example.test");
+  await provision(op, op.userId, true);
+  const setupSession = randomUUID(), oldSession = randomUUID();
+  await db.query("insert into auth.sessions(id,user_id) values($1,$2),($3,$2)", [setupSession, op.userId, oldSession]);
+  assert.equal((await profile(f, e.id)).accountStatus, "Invitation pending");
+  assert.deepEqual(await roleQuery(db, "authenticated", op.userId, "select * from organisation_memberships"), []);
+  assert.deepEqual(await roleQuery(db, "authenticated", op.userId, "select * from work_sessions"), []);
+  for (const role of ["anon", "authenticated"])
+    await assert.rejects(rpc(role, f.admin, "reserve_employee_access_email", [f.org, e.id, f.admin]), { code: "42501" });
+  await assert.rejects(service("reserve_employee_access_email", [f.org, e.id, other.admin]), { code: "42501" });
+  await assert.rejects(service("reserve_employee_access_email", [f.org, e.id, f.worker]), { code: "42501" });
+  const first = await service("reserve_employee_access_email", [f.org, e.id, f.admin]);
+  assert(first.invitation);
+  assert.equal((await service("reserve_employee_access_email", [f.org, e.id, f.admin])).limited, true);
+  await db.query("update timesheet_private.password_reset_limits set requested_at=now()-interval '61 seconds' where user_id=$1", [op.userId]);
+  const second = await service("reserve_employee_access_email", [f.org, e.id, f.admin]);
+  assert.notEqual(first.invitation, second.invitation);
+  await assert.rejects(service("accept_dashboard_invitation", [op.userId, first.invitation, setupSession]));
+  await asUser(f.admin, "set_employee_active", [f.org, e.id, false]);
+  assert.equal(await service("dashboard_invitation", [op.userId]), null);
+  await assert.rejects(service("accept_dashboard_invitation", [op.userId, second.invitation, setupSession]));
+  await asUser(f.admin, "set_employee_active", [f.org, e.id, true]);
+  const pins = (await db.query("select verifier,sealed_pin from timesheet_private.employee_pins where employee_id=$1", [e.id])).rows;
+  await db.query("update organisation_memberships set active=false where user_id=$1 and organisation_id=$2", [f.admin, f.org]);
+  await assert.rejects(service("accept_dashboard_invitation", [op.userId, second.invitation, setupSession]));
+  await db.query("update organisation_memberships set active=true where user_id=$1 and organisation_id=$2", [f.admin, f.org]);
+  assert.equal(await service("accept_dashboard_invitation", [op.userId, second.invitation, setupSession]), f.org);
+  assert.equal((await profile(f, e.id)).accountStatus, "Linked");
+  const memberships = session_id => roleQuery(db, "authenticated", op.userId, "select * from organisation_memberships", [], { session_id });
+  assert.equal((await memberships(setupSession)).length, 1);
+  assert.equal((await memberships(oldSession)).length, 0);
+  const freshSession = randomUUID();
+  await db.query("insert into auth.sessions(id,user_id) values($1,$2)", [freshSession, op.userId]);
+  assert.equal((await memberships(freshSession)).length, 1);
+  assert.deepEqual((await db.query("select verifier,sealed_pin from timesheet_private.employee_pins where employee_id=$1", [e.id])).rows, pins);
+  await assert.rejects(service("accept_dashboard_invitation", [op.userId, second.invitation, setupSession]));
+});
 async function reset(uid, op) {
   await db.transaction(async (tx) => {
     await tx.query(

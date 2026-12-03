@@ -247,14 +247,14 @@ try {
   const demoContact = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await demoContact.goto(base + "/preview/admin");
   await demoContact.getByRole("link", { name: "Support", exact: true }).click();
-  await demoContact.getByRole("heading", { name: "Send us a message", exact: true }).waitFor();
-  await demoContact.getByLabel("Your message", { exact: true }).fill("Preview support request");
-  await demoContact.getByRole("button", { name: "Send message", exact: true }).click();
+  await demoContact.getByRole("heading", { name: "Send a message", exact: true }).waitFor();
+  await demoContact.locator("textarea").fill("Preview support request");
+  await demoContact.getByRole("button", { name: "Send", exact: true }).click();
   await demoContact.getByRole("status").getByText("This is a preview. No email was sent.").waitFor();
   assert.equal(fixture.contactAttempts(), 0);
 
   await admin.getByRole("link", { name: "Support", exact: true }).click();
-  await admin.getByRole("heading", { name: "Send us a message", exact: true }).waitFor();
+  await admin.getByRole("heading", { name: "Send a message", exact: true }).waitFor();
   assert.equal(await admin.getByRole("link", { name: "Support", exact: true }).getAttribute("aria-current"), "page");
   assert.equal(await admin.getByRole("link", { name: "Timesheets", exact: true }).getAttribute("aria-current"), null);
   const whatsapp = new URL(await admin.getByRole("link", { name: "Chat on WhatsApp", exact: true }).getAttribute("href"));
@@ -262,8 +262,8 @@ try {
   assert.equal(whatsapp.pathname, "/61459835820");
   assert.match(whatsapp.searchParams.get("text"), /Morgan Admin from River Café/);
   assert.equal(await admin.locator(".board input").count(), 0);
-  const contactMessage = admin.getByLabel("Your message", { exact: true });
-  const sendMessage = admin.getByRole("button", { name: "Send message", exact: true });
+  const contactMessage = admin.locator("textarea");
+  const sendMessage = admin.getByRole("button", { name: "Send", exact: true });
   await sendMessage.click();
   await admin.getByRole("alert").getByText("Write a message before sending.").waitFor();
   assert(await contactMessage.evaluate(input => document.activeElement === input));

@@ -6,6 +6,7 @@ import { constants } from "node:fs";
 import { cp, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { createServer } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import readExcelFile from "read-excel-file/node";
@@ -55,6 +56,8 @@ try {
       env: {
         ...process.env,
         ...fixture.env,
+        NODE_OPTIONS: (process.env.NODE_OPTIONS ?? "") + " --import=" + pathToFileURL(join(process.cwd(), "tests/resend-fetch-fixture.mjs")).href,
+        SHIFTBOOK_TEST_RESEND_ENDPOINT: fixture.resendEndpoint,
         SHIFTBOOK_APP_ORIGIN: base,
         SHIFTBOOK_KIOSK_ORIGIN: kioskOrigin,
         NEXT_TELEMETRY_DISABLED: "1",
@@ -138,14 +141,14 @@ try {
         await page.goto(dashboard + section);
         await page.getByRole("link", { name: "Shiftbook dashboard", exact: true }).click();
         await page.waitForURL(dashboard);
-        await page.getByRole("heading", { name: "Weekly timesheets", exact: true }).waitFor();
+        await page.locator(".week-strip").waitFor();
       }
     } else {
       await page.getByRole("link", { name: "Shiftbook dashboard", exact: true }).click();
       await page.waitForURL(dashboard);
     }
     await page.reload();
-    await page.getByRole("heading", { name: role === "admin" ? "Weekly timesheets" : "My timesheet", exact: true }).waitFor();
+    await page.locator(".week-strip").waitFor();
   }
   assert.equal(await employee.getByRole("link", { name: /kiosk/i }).count(), 0);
   await admin.getByRole("link", { name: "Employees", exact: true }).click();
@@ -646,27 +649,78 @@ try {
   const jordanPin = await admin.locator(".issued-pin").innerText();
   await admin.getByRole("button", { name: "Enable dashboard access" }).click();
   await admin.getByLabel("Dashboard login email").fill(address);
+  fixture.failNextInvitationEmail();
   await admin.getByRole("button", { name: "Save login email" }).click();
-  await admin.getByText("Linked", { exact: true }).waitFor();
-  const firstPassword = await admin.getByTestId("issued-password").innerText();
-  assert(firstPassword.length >= 12 && firstPassword !== jordanPin);
-  await admin.getByRole("button", { name: "Done", exact: true }).click();
+  await admin.getByText("Invitation pending", { exact: true }).waitFor();
+  await admin.getByText(/The email could not be sent/).waitFor();
+  assert.equal(fixture.sentInvitations().length, 0);
+  assert.equal(await admin.getByTestId("issued-password").count(), 0);
+  await admin.getByRole("button", { name: "Cancel", exact: true }).click();
+  await admin.getByRole("button", { name: "Resend invitation", exact: true }).click();
+  await admin.getByRole("button", { name: "Send invitation", exact: true }).click();
+  await admin.getByText(/Please wait a minute before sending another invitation/).waitFor();
+  await fixture.clearAccessCooldown();
+  await admin.getByRole("button", { name: "Send invitation", exact: true }).click();
+  await admin.getByText(/Invitation sent/).waitFor();
+  assert.equal(fixture.sentInvitations().length, 1);
+  const invitation = fixture.sentInvitations()[0];
+  assert.deepEqual(invitation.to, [address]);
+  assert(invitation.text.includes(jordanPin));
+  assert(invitation.html.includes(jordanPin));
+  let invitationLink = invitation.text.split("\n").find(line => line.startsWith("http"));
+  assert(invitationLink);
   await admin.reload();
   assert.equal(await admin.getByTestId("issued-password").count(), 0);
   const recipient = await browser.newPage();
+  assert.equal((await recipient.request.head(invitationLink)).status(), 204);
+  await recipient.goto(invitationLink);
+  await recipient.getByRole("heading", { name: "Create your account", exact: true }).waitFor();
+  assert.equal((await recipient.request.get(base + "/workspace/" + fixture.org + "/employee")).status(), 404);
+  const staleRecipient = await browser.newContext({ storageState: await recipient.context().storageState() });
+  await fixture.clearAccessCooldown();
+  await admin.getByRole("button", { name: "Resend invitation", exact: true }).click();
+  await admin.getByRole("button", { name: "Send invitation", exact: true }).click();
+  await admin.getByText(/Invitation sent/).waitFor();
+  await recipient.reload();
+  assert.equal(await recipient.getByLabel("New password", { exact: true }).count(), 0);
+  invitationLink = fixture.sentInvitations().at(-1).text.split("\n").find(line => line.startsWith("http"));
+  await recipient.goto(invitationLink);
+  await recipient.getByRole("heading", { name: "Create your account", exact: true }).waitFor();
+  const firstPassword = "EmployeeChosen123!";
+  await recipient.getByLabel("New password", { exact: true }).fill(firstPassword);
+  await recipient.getByLabel("Confirm new password", { exact: true }).fill("mismatch");
+  await recipient.getByRole("button", { name: "Create account", exact: true }).click();
+  await recipient.getByRole("alert").getByText("The passwords do not match.").waitFor();
+  await recipient.getByLabel("Confirm new password", { exact: true }).fill(firstPassword);
+  await recipient.screenshot({ path: join(tmpdir(), "shiftbook-invitation-setup.png"), fullPage: true });
+  await recipient.getByRole("button", { name: "Create account", exact: true }).click();
+  await recipient.waitForURL(base + "/workspace/" + fixture.org + "/employee");
+  await recipient.locator(".week-strip").waitFor();
+  assert.equal((await staleRecipient.request.get(base + "/workspace/" + fixture.org + "/employee")).status(), 404);
+  await staleRecipient.close();
+  await recipient.goto(invitationLink);
+  await recipient.waitForURL(signInUrl + "?notice=link-expired");
   await login(recipient, address, firstPassword);
-  await recipient.getByRole("heading", { name: "My timesheet" }).waitFor();
+  await admin.reload();
+  await admin.getByText("Linked", { exact: true }).waitFor();
   await admin.getByRole("button", { name: "Change PIN" }).click();
   await admin.getByRole("combobox", { name: /New PIN/ }).selectOption("manual");
   await admin.getByLabel("New six-digit PIN").fill("009542");
   await admin.getByRole("button", { name: "Save new PIN" }).click();
   await admin.getByText(/PIN saved/).waitFor();
   await login(recipient, address, firstPassword);
-  await admin.getByRole("button", { name: "Reset dashboard password" }).click();
-  await admin.getByRole("button", { name: "Confirm password reset" }).click();
-  const nextPassword = await admin.getByTestId("issued-password").innerText();
-  assert(nextPassword.length >= 12 && nextPassword !== firstPassword);
-  await admin.getByRole("button", { name: "Done", exact: true }).click();
+  await fixture.clearAccessCooldown();
+  await admin.getByRole("button", { name: "Send password reset" }).click();
+  await admin.getByRole("button", { name: "Send reset link" }).click();
+  await admin.getByText(/Password reset email sent/).waitFor();
+  await login(recipient, address, firstPassword);
+  await recipient.goto(fixture.passwordResetLink());
+  await recipient.getByRole("heading", { name: "Choose a new password", exact: true }).waitFor();
+  const nextPassword = "AnotherEmployee456!";
+  await recipient.getByLabel("New password", { exact: true }).fill(nextPassword);
+  await recipient.getByLabel("Confirm new password", { exact: true }).fill(nextPassword);
+  await recipient.getByRole("button", { name: "Save new password", exact: true }).click();
+  await recipient.waitForURL(signInUrl + "?notice=password-updated");
   await admin.getByRole("button", { name: "Reveal PIN" }).click();
   await admin.getByRole("button", { name: "Hide PIN" }).waitFor();
   assert.equal(await admin.locator(".issued-pin").innerText(), "009542");
@@ -711,12 +765,18 @@ try {
   await form.getByRole("combobox", { name: /New PIN/ }).selectOption("manual");
   await form.getByLabel("New six-digit PIN").fill("001290");
   await form.getByRole("button", { name: "Save employee" }).click();
-  await admin.getByText(/Dashboard access enabled/).waitFor();
-  const starterPassword = await admin
-    .getByTestId("issued-password")
-    .innerText();
-  assert(starterPassword.length >= 12 && starterPassword !== "001290");
-  await login(await browser.newPage(), "starter@example.test", starterPassword);
+  await admin.getByText(/Invitation sent/).waitFor();
+  const starterInvitation = fixture.sentInvitations().at(-1);
+  assert.deepEqual(starterInvitation.to, ["starter@example.test"]);
+  assert(starterInvitation.text.includes("001290"));
+  const starter = await browser.newPage();
+  await starter.goto(starterInvitation.text.split("\n").find(line => line.startsWith("http")));
+  await starter.getByRole("heading", { name: "Create your account", exact: true }).waitFor();
+  await starter.getByLabel("New password", { exact: true }).fill("StarterChosen123!");
+  await starter.getByLabel("Confirm new password", { exact: true }).fill("StarterChosen123!");
+  await starter.getByRole("button", { name: "Create account", exact: true }).click();
+  await starter.waitForURL(base + "/workspace/" + fixture.org + "/employee");
+  await starter.locator(".week-strip").waitFor();
   await admin.reload();
   assert.equal(await admin.getByTestId("issued-password").count(), 0);
   assert.equal(fixture.emailRequests(), 0);

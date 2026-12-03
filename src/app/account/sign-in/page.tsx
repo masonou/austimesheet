@@ -22,8 +22,8 @@ export default async function SignInPage({ searchParams }: PageProps<"/account/s
             <h1 id="sign-in-heading">Welcome back.</h1>
             <p className="lead">Sign in to your timesheet workspace.</p>
             {notice === "password-updated" && <p className="account-notice" role="status">Password changed. Sign in with your new password.</p>}
-            {notice === "link-expired" && <AccountError message="That confirmation link is invalid, expired, or already used. Open your Account tab to request another." />}
-            {notice === "reset-session-error" && <AccountError message="Your link was verified, but we couldn’t start the password reset session. Request another link from your Account tab." />}
+            {notice === "link-expired" && <AccountError message="That confirmation link is invalid, expired, or already used. Use Forgot password, or ask your administrator to resend your invitation." />}
+            {notice === "reset-session-error" && <AccountError message="We couldn’t start your password setup session. Use Forgot password, or ask your administrator to resend your invitation." />}
             <LoginForm />
             <div className="preview-link">
               <Link href="/preview/admin">

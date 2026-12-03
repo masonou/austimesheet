@@ -28,6 +28,9 @@ export async function sendPasswordResetEmail(
     return false;
   callback.searchParams.set("token_hash", data.properties.hashed_token);
   callback.searchParams.set("type", "recovery");
+  const pending = await serviceClient().rpc("dashboard_invitation", { target: userId });
+  if (pending.error) return false;
+  if (pending.data) callback.searchParams.set("invitation", pending.data.nonce);
   const link = callback.href;
   const href = link.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
   const response = await fetch("https://api.resend.com/emails", {

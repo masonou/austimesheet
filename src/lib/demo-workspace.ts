@@ -9,7 +9,7 @@ import { validAccountEmail, validAccountName, type AccountActions } from "./acco
 export const demoName = "Wattle Lane Café";
 export const demoZone = "Australia/Brisbane";
 
-type DemoEmployee = Staff & { pin: string; email: string | null; password: string | null };
+type DemoEmployee = Staff & { pin: string; email: string | null; password: string | null; invitationPending?: boolean };
 const ids = new Map(sampleStaff.map((person, i) => [person.id, "00000000-0000-4000-8000-00000000000" + i]));
 export const demoEmployeeId = (value: string) => ids.get(value) ?? value;
 
@@ -101,19 +101,18 @@ export function createDemoWorkspace() {
       const pin = allocatePin(fields.has("pin") ? String(fields.get("pin")) : null, id);
       if (!name || !pin) return { error: "Enter a name and a unique six-digit PIN." };
       if (email && staff.some(p => p.email === email)) return { error: "Email already in directory." };
-      const password = email ? crypto.randomUUID() : null;
-      staff.push({ id, display_name: name, active: true, pin, email: email || null, password });
+      staff.push({ id, display_name: name, active: true, pin, email: email || null, password: null, invitationPending: !!email });
       changed();
-      return { message: "Employee added.", credentials: password ? { email, password } : undefined };
+      return { message: email ? "Employee added. Demo invitation prepared; no email was sent." : "Employee added." };
     },
     async manageLogin(_, id, kind, address) {
       const person = find(id);
       const email = kind === "reset" ? person.email : address.trim().toLowerCase();
       if (!email || staff.some(p => p.id !== id && p.email === email)) return { error: "Choose an available email." };
       person.email = email;
-      if (kind !== "email") person.password = crypto.randomUUID();
+      if (kind === "enable") person.invitationPending = true;
       changed();
-      return { credentials: kind === "email" ? undefined : { email, password: person.password! } };
+      return { message: "Demo only: invitation or password reset prepared. No email was sent." };
     },
     async renameDevice(_, id, label) {
       if (!label.trim()) return { error: "Enter a kiosk name." };

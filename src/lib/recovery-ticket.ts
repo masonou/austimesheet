@@ -13,10 +13,16 @@ function signature(payload: string, secret: string) {
   return createHmac("sha256", secret).update("shiftbook-password-recovery:v1:" + payload).digest();
 }
 
-export function createRecoveryTicket(identity: RecoveryIdentity, secret: string, now = Date.now()) {
+export function createRecoveryTicket(identity: RecoveryIdentity, secret: string, now = Date.now(), invitation?: { nonce: string; email: string }) {
   if (!secret) throw new Error("Recovery signing credential is missing.");
-  const payload = Buffer.from(JSON.stringify({ v: 1, ...identity, issuedAt: Math.floor(now / 1000) })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ v: 1, ...identity, issuedAt: Math.floor(now / 1000), invitation })).toString("base64url");
   return payload + "." + signature(payload, secret).toString("base64url");
+}
+
+// Call only after validRecoveryTicket has verified this exact session/signature.
+export function recoveryInvitation(ticket: string): { nonce: string; email: string } | null {
+  const payload = JSON.parse(Buffer.from(ticket.split(".")[0], "base64url").toString("utf8"));
+  return payload.invitation ?? null;
 }
 
 export function validRecoveryTicket(ticket: string | undefined, identity: RecoveryIdentity, secret: string, now = Date.now()) {
