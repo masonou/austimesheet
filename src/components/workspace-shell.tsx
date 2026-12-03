@@ -7,6 +7,7 @@ import {
   FlaskConical,
   LogOut,
   Monitor,
+  MessageCircle,
   Users,
   UserRound,
 } from "lucide-react";
@@ -24,6 +25,7 @@ export function WorkspaceShell({
   kiosks = false,
   reports = false,
   account = false,
+  contact = false,
 }: {
   children: React.ReactNode;
   name: string;
@@ -34,6 +36,7 @@ export function WorkspaceShell({
   kiosks?: boolean;
   reports?: boolean;
   account?: boolean;
+  contact?: boolean;
 }) {
   return (
     <div className="workspace">
@@ -74,7 +77,7 @@ export function WorkspaceShell({
             <Link
               href={base}
               aria-current={
-                !directory && !kiosks && !reports && !account ? "page" : undefined
+                !directory && !kiosks && !reports && !account && !contact ? "page" : undefined
               }
             >
               <CalendarDays size={18} /> Timesheets
@@ -106,6 +109,11 @@ export function WorkspaceShell({
             <Link href={base + "?view=account"} aria-current={account ? "page" : undefined}>
               <UserRound size={18} /> Account
             </Link>
+            {role === "admin" && (
+              <Link href={base + "?view=contact"} aria-current={contact ? "page" : undefined}>
+                <MessageCircle size={18} /> Contact
+              </Link>
+            )}
           </nav>
           {sample && (
             <Link

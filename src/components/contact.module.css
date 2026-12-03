@@ -1,0 +1,111 @@
+.stack {
+  max-width: 48rem;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.card {
+  padding: clamp(1.1rem, 3vw, 1.75rem);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+}
+
+.heading h2 {
+  font-size: 1.25rem;
+}
+
+.whatsappMark {
+  display: inline-flex;
+  color: #11763c;
+}
+
+.hint {
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.whatsappButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  margin-top: 1.25rem;
+  padding: 0.75rem 1.1rem;
+  border-radius: 0.55rem;
+  background: #25d366;
+  color: #083b20;
+  font-weight: 650;
+}
+
+.whatsappButton:hover {
+  background: #21c35e;
+  color: #083b20;
+}
+
+.whatsappButton svg,
+.heading svg,
+.success svg {
+  flex: none;
+}
+
+.form {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.form .hint {
+  margin-bottom: 0.7rem;
+}
+
+.form label {
+  font-weight: 600;
+}
+
+.form textarea {
+  width: 100%;
+  min-height: 10rem;
+  resize: vertical;
+  border: 1px solid var(--input);
+  border-radius: 0.55rem;
+  padding: 0.8rem 1rem;
+  background: white;
+  font: inherit;
+  color: var(--foreground);
+}
+
+.form textarea::placeholder {
+  color: var(--muted-foreground);
+}
+
+.form textarea[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+
+.form button {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.success {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 0.55rem;
+  background: var(--muted);
+  color: var(--primary);
+  overflow-wrap: anywhere;
+}
+
+.success p {
+  margin-top: 0.25rem;
+}

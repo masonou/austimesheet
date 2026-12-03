@@ -35,8 +35,10 @@ export async function browserFixture() {
   const confirmationCodes = new Map();
   const recoveryTokens = new Map();
   const sentPasswordEmails = [];
+  const sentContactEmails = [];
   const resendKey = "re_fixture_" + random();
   let resendAttempts = 0, failNextResetEmail = false;
+  let contactAttempts = 0, failNextContactEmail = false;
   let resetLink, emailLink;
   const encode = (value) =>
     Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -143,6 +145,7 @@ export async function browserFixture() {
     rename_own_employee: ["org", "new_name"],
     reserve_password_reset_email: ["org"],
     reserve_forgot_password_email: ["address", "source_key"],
+    reserve_contact_email: ["org"],
     kiosk_context: ["credential_digest"],
     kiosk_heartbeat: ["credential_digest", "successor"],
     clock_with_pin: [
@@ -179,6 +182,13 @@ export async function browserFixture() {
             : "anon";
       if (path === "/test/resend/emails") {
         if (req.headers.authorization !== "Bearer " + resendKey) return send(401, {});
+        if (body.subject?.startsWith("Shiftbook contact · ")) {
+          contactAttempts++;
+          if (failNextContactEmail) { failNextContactEmail = false; return send(503, { message: "Simulated contact delivery failure" }); }
+          if (body.from !== "Shiftbook <support@mail.shiftbook.com.au>" || body.to?.length !== 1 || body.to[0] !== "mason.shiftbook@outlook.com" || !ids.has(body.reply_to)) return send(422, {});
+          sentContactEmails.push(body);
+          return send(200, { id: randomUUID() });
+        }
         resendAttempts++;
         if (failNextResetEmail) { failNextResetEmail = false; return send(503, { message: "Simulated delivery failure" }); }
         if (body.from !== "Shiftbook <support@mail.shiftbook.com.au>" || body.to?.length !== 1 || !ids.has(body.to[0])) return send(422, {});
@@ -471,6 +481,10 @@ export async function browserFixture() {
     sentPasswordEmails: () => sentPasswordEmails,
     resendAttempts: () => resendAttempts,
     failNextResetEmail: () => { failNextResetEmail = true; },
+    sentContactEmails: () => sentContactEmails,
+    contactAttempts: () => contactAttempts,
+    failNextContactEmail: () => { failNextContactEmail = true; },
+    resetContactCooldown: async () => { await db.query("update timesheet_private.contact_email_limits set requested_at=clock_timestamp()-interval '61 seconds'"); },
     resendEndpoint: "http://127.0.0.1:" + server.address().port + "/test/resend/emails",
     dropReply: () => {
       dropClockResponse = true;

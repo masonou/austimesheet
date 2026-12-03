@@ -10,6 +10,8 @@ import { linkedOrigins } from "@/lib/hosts";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { AccountSettings } from "@/components/account-settings";
+import { ContactPanel } from "@/components/contact-panel";
+import { submitAdminContact } from "../../contact-actions";
 import { saveAccountName, saveAccountEmail, saveVenueName, requestAccountPassword } from "../../account-actions";
 
 export default async function Dashboard({
@@ -27,6 +29,17 @@ export default async function Dashboard({
   } = membership;
   const query = await searchParams;
   const base = "/workspace/" + route.org + "/" + role;
+  if (query.view === "contact") {
+    if (role !== "admin") notFound();
+    const { data: { user }, error } = await client.auth.getUser();
+    if (error || !user?.email) throw new Error("Account details unavailable. Please sign in again.");
+    return <WorkspaceShell {...{ name, role, base }} contact>
+      <ContactPanel venueName={name} identity={{
+        name: typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : "",
+        email: user.email,
+      }} submitAction={submitAdminContact.bind(null, route.org)} />
+    </WorkspaceShell>;
+  }
   if (query.view === "account") {
     const { data: { user }, error } = await client.auth.getUser();
     if (error || !user) throw new Error("Account details unavailable. Please sign in again.");

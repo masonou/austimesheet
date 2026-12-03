@@ -63,7 +63,9 @@ try {
   await admin.getByRole("button", { name: "Change password", exact: true }).click();
   await admin.getByRole("status").filter({ hasText: "Demo only" }).waitFor();
   await admin.getByRole("link", { name: "Employee preview", exact: true }).click();
+  await admin.waitForURL(base + "/preview/employee");
   await admin.getByRole("link", { name: "Account", exact: true }).click();
+  await admin.waitForURL(base + "/preview/employee?view=account");
   await admin.getByRole("heading", { name: "Your details", exact: true }).waitFor();
   assert.equal(await admin.getByLabel("Venue name", { exact: true }).count(), 0);
   await save(admin, "Your name", "Alex Demo", "Save name", "Name saved.");
@@ -241,6 +243,65 @@ try {
   await signedOut.goto(publicLink);
   await signedOut.getByRole("heading", { name: "Choose a new password", exact: true }).waitFor();
   console.log("PASS Forgot password: dedicated branded email page, inline validation, return navigation, identical confirmation for both addresses, and the existing reset email.");
+
+  const demoContact = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await demoContact.goto(base + "/preview/admin");
+  await demoContact.getByRole("link", { name: "Contact", exact: true }).click();
+  await demoContact.getByRole("heading", { name: "Send us a message", exact: true }).waitFor();
+  await demoContact.getByLabel("Your message", { exact: true }).fill("Preview support request");
+  await demoContact.getByRole("button", { name: "Send message", exact: true }).click();
+  await demoContact.getByRole("status").getByText("This is a preview. No email was sent.").waitFor();
+  assert.equal(fixture.contactAttempts(), 0);
+
+  await admin.getByRole("link", { name: "Contact", exact: true }).click();
+  await admin.getByRole("heading", { name: "Send us a message", exact: true }).waitFor();
+  assert.equal(await admin.getByRole("link", { name: "Contact", exact: true }).getAttribute("aria-current"), "page");
+  assert.equal(await admin.getByRole("link", { name: "Timesheets", exact: true }).getAttribute("aria-current"), null);
+  const whatsapp = new URL(await admin.getByRole("link", { name: "Chat on WhatsApp", exact: true }).getAttribute("href"));
+  assert.equal(whatsapp.origin, "https://wa.me");
+  assert.equal(whatsapp.pathname, "/61459835820");
+  assert.match(whatsapp.searchParams.get("text"), /Morgan Admin from River Café/);
+  assert.equal(await admin.locator(".board input").count(), 0);
+  const contactMessage = admin.getByLabel("Your message", { exact: true });
+  const sendMessage = admin.getByRole("button", { name: "Send message", exact: true });
+  await sendMessage.click();
+  await admin.getByRole("alert").getByText("Write a message before sending.").waitFor();
+  assert(await contactMessage.evaluate(input => document.activeElement === input));
+  const supportMessage = 'Hello, could you help with reports?\n<script>alert("test")</script>';
+  await contactMessage.fill(supportMessage);
+  await admin.screenshot({ path: join(tmpdir(), "shiftbook-contact-desktop.png"), fullPage: true });
+  await admin.setViewportSize({ width: 390, height: 844 });
+  await admin.reload();
+  await contactMessage.fill(supportMessage);
+  assert(await admin.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await admin.screenshot({ path: join(tmpdir(), "shiftbook-contact-mobile.png"), fullPage: true });
+  fixture.failNextContactEmail();
+  await sendMessage.click();
+  await admin.getByRole("alert").getByText(/We couldn’t send your message/).waitFor();
+  assert.equal(await contactMessage.inputValue(), supportMessage);
+  assert.equal(fixture.sentContactEmails().length, 0);
+  await sendMessage.click();
+  await admin.getByRole("alert").getByText("Please wait a minute before sending another message.").waitFor();
+  assert.equal(fixture.contactAttempts(), 1);
+  await fixture.resetContactCooldown();
+  await sendMessage.click();
+  await admin.getByRole("status").getByText("Thanks, we’ve received your message.").waitFor();
+  await admin.getByRole("status").getByText("We’ll reply to " + fixture.adminEmail + ".").waitFor();
+  assert.equal(fixture.sentContactEmails().length, 1);
+  const contactEmail = fixture.sentContactEmails()[0];
+  assert.deepEqual(contactEmail.to, ["mason.shiftbook@outlook.com"]);
+  assert.equal(contactEmail.from, "Shiftbook <support@mail.shiftbook.com.au>");
+  assert.equal(contactEmail.reply_to, fixture.adminEmail);
+  for (const text of ["Source: Admin dashboard", "Name: Morgan Admin", "Venue: River Café", fixture.org, supportMessage])
+    assert(contactEmail.text.includes(text));
+  assert(!contactEmail.html.includes("<script>"));
+  await employee.goto(base + "/preview/employee");
+  assert.equal(await employee.getByRole("link", { name: "Contact", exact: true }).count(), 0);
+  assert.equal((await admin.request.get(base + "/workspace/" + fixture.harbour + "/admin?view=contact")).status(), 404);
+  await login(employee, "alex.updated@example.test", "vR8!fL2#x");
+  assert.equal((await employee.request.get(base + "/workspace/" + fixture.org + "/employee?view=contact")).status(), 404);
+  assert.equal((await employee.request.get(base + "/workspace/" + fixture.org + "/admin?view=contact")).status(), 404);
+  console.log("PASS Contact: admin-only tab, WhatsApp introduction, message validation, safe delivery with sender/source, failure retention, cooldown, mobile layout, and offline demo.");
 } catch (error) {
   if (browser) {
     for (const [i, context] of browser.contexts().entries()) {

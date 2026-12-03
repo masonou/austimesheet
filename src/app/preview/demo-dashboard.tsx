@@ -10,6 +10,7 @@ import { getWeek } from "@/lib/timesheets";
 import { useDemo } from "./demo-provider";
 import { useState } from "react";
 import { DemoAccount } from "./demo-account";
+import { ContactPanel } from "@/components/contact-panel";
 
 export function DemoDashboard({ role, query }: {
   role: "admin" | "employee";
@@ -20,6 +21,7 @@ export function DemoDashboard({ role, query }: {
   const directory = role === "admin" && query.view === "staff";
   const kiosks = role === "admin" && query.view === "kiosks";
   const account = query.view === "account";
+  const contact = role === "admin" && query.view === "contact";
   const week = getWeek(typeof query.week === "string" ? query.week : sampleWeek, demoZone);
   const person = demo.staff.find(p => p.id === demoEmployeeId(String(query.person)));
   const [employeeId, setEmployeeId] = useState(demo.staff[0].id);
@@ -29,7 +31,7 @@ export function DemoDashboard({ role, query }: {
     Date.parse(s.started_at) < Date.parse(week.end) && (!s.ended_at || Date.parse(s.ended_at) > Date.parse(week.start)))
     .sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
 
-  return <WorkspaceShell name={demo.venue.name} {...{ role, base, directory, kiosks, account }} sample>
+  return <WorkspaceShell name={demo.venue.name} {...{ role, base, directory, kiosks, account, contact }} sample>
     {role === "employee" && !account && <details className="panel device-section">
       <summary>Employee preview · {staff[0]?.display_name ?? "Access inactive"}</summary>
       <form className="kiosk-form" onSubmit={event => {
@@ -46,7 +48,9 @@ export function DemoDashboard({ role, query }: {
         {loginError && <p role="alert">{loginError}</p>}
       </form>
     </details>}
-    {account ? <DemoAccount {...{ role, employeeId }} /> :
+    {contact ? <ContactPanel identity={demo.admin} venueName={demo.venue.name} sample
+      submitAction={async () => ({ sentTo: demo.admin.email })} /> :
+      account ? <DemoAccount {...{ role, employeeId }} /> :
       kiosks ? <KioskAdmin org="demo" devices={demo.devices} kioskUrl="/preview/kiosk" zone={demoZone} asOf={demo.now().getTime()} /> :
       directory && person ? <EmployeeProfile key={person.id} org="demo" profile={{
         id: person.id, active: person.active, name: person.display_name, email: person.email,
