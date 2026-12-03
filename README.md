@@ -90,9 +90,9 @@ Password-reset links can be opened in another browser or device. After Supabase 
 
 Run `npm test`, `npm run typecheck` and `npm run test:account-browser` to check the migration permissions, account editing, confirmed email changes, delivery failures, resend cooldown and password recovery in a fresh browser. The browser workflow explicitly redirects Resend requests to an isolated local email fixture with a dummy key; it never sends real email or changes production accounts.
 
-## Admin contact
+## Admin support
 
-The final **Contact** tab offers WhatsApp and a message form. WhatsApp opens `+61 459 835 820` with an introduction containing the administrator’s name and venue; the user reviews and sends it in WhatsApp.
+The final **Support** tab offers WhatsApp and a message form in one card with an **OR** divider. WhatsApp opens `+61 459 835 820` with an introduction containing the administrator’s name and venue; the user reviews and sends it in WhatsApp.
 
 Apply [the contact email migration](supabase/migrations/20261203000100_contact_email.sql) before using the live form. It permits active administrators to reserve one email per minute across their venues. Only cooldown timestamps are stored. The existing server-only `RESEND_KEY` and optional `RESEND_FROM` send email to **mason.shiftbook@outlook.com**, using **Shiftbook <support@mail.shiftbook.com.au>** by default. [Resend email API](https://resend.com/docs/api-reference/emails/send-email).
 

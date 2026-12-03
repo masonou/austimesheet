@@ -24,7 +24,7 @@ export async function submitAdminContact(org: string, input: ContactInput): Prom
   try {
     const sent = await sendContactEmail({
       source: "admin-dashboard",
-      page: `/workspace/${org}/admin?view=contact`,
+      page: `/workspace/${org}/admin?view=support`,
       sender: {
         name: typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : "",
         email: user.email,

@@ -29,11 +29,11 @@ export default async function Dashboard({
   } = membership;
   const query = await searchParams;
   const base = "/workspace/" + route.org + "/" + role;
-  if (query.view === "contact") {
+  if (query.view === "support" || query.view === "contact") {
     if (role !== "admin") notFound();
     const { data: { user }, error } = await client.auth.getUser();
     if (error || !user?.email) throw new Error("Account details unavailable. Please sign in again.");
-    return <WorkspaceShell {...{ name, role, base }} contact>
+    return <WorkspaceShell {...{ name, role, base }} support>
       <ContactPanel venueName={name} identity={{
         name: typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : "",
         email: user.email,

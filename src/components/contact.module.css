@@ -19,11 +19,6 @@
   font-size: 1.25rem;
 }
 
-.whatsappMark {
-  display: inline-flex;
-  color: #11763c;
-}
-
 .hint {
   color: var(--muted-foreground);
   overflow-wrap: anywhere;
@@ -35,7 +30,6 @@
   justify-content: center;
   gap: 0.6rem;
   min-height: 3rem;
-  margin-top: 1.25rem;
   padding: 0.75rem 1.1rem;
   border-radius: 0.55rem;
   background: #25d366;
@@ -46,6 +40,25 @@
 .whatsappButton:hover {
   background: #21c35e;
   color: #083b20;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-block: 1.75rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.divider::before,
+.divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--border);
 }
 
 .whatsappButton svg,
