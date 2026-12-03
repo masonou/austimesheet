@@ -59,7 +59,7 @@ export function ContactPanel({
         </div>
         <div className={styles.heading}>
           <Mail size={22} aria-hidden="true" />
-          <h2>Send us a message</h2>
+          <h2>Send a message</h2>
         </div>
         <ContactForm {...{ identity, submitAction, sample }} />
       </section>
