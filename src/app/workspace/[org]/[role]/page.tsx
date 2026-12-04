@@ -10,6 +10,7 @@ import { linkedOrigins } from "@/lib/hosts";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { AccountSettings } from "@/components/account-settings";
+import { VenueBilling } from "@/components/venue-billing";
 import { ContactPanel } from "@/components/contact-panel";
 import { submitAdminContact } from "../../contact-actions";
 import { saveAccountName, saveAccountEmail, saveVenueName, requestAccountPassword } from "../../account-actions";
@@ -59,6 +60,7 @@ export default async function Dashboard({
           saveVenue: saveVenueName.bind(null, route.org),
           requestPassword: requestAccountPassword.bind(null, route.org, role),
         }} />
+      {role === "admin" && <VenueBilling org={route.org} unavailable={query.billing === "unavailable"} />}
     </WorkspaceShell>;
   }
   const week = getWeek(

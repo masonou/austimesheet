@@ -24,6 +24,7 @@
     "react-day-picker": "^10.0.2",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1",
+    "stripe": "^23.2.0",
     "tailwind-merge": "^3.7.0",
     "write-excel-file": "^4.1.1"
   },

@@ -7,10 +7,11 @@ import styles from "./register.module.css";
 
 export const metadata: Metadata = {
   title: "Register your venue",
-  description: "Request a Shiftbook workspace for your hospitality venue.",
+  description: "Choose monthly or annual billing and register your hospitality venue with Shiftbook.",
 };
 
-export default function RegisterPage() {
+export default async function RegisterPage({ searchParams }: PageProps<"/account/register">) {
+  const query = await searchParams;
   return (
     <div className={styles.page}>
       <header className="topbar">
@@ -23,7 +24,7 @@ export default function RegisterPage() {
         <Link href="/" className={styles.back}>
           <ArrowLeft size={16} aria-hidden /> Back to Shiftbook
         </Link>
-        <VenueEnquiry />
+        <VenueEnquiry cancelled={query.cancelled === "1"} />
       </main>
     </div>
   );

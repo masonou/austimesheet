@@ -16,6 +16,15 @@ export const metadata: Metadata = {
 
 const registerPath = "/account/register";
 const demoPath = "/preview/admin";
+const annualSaving = venuePlan.monthly * 12 - venuePlan.yearly;
+const includedFeatures = [
+  "Unlimited employees",
+  "Unlimited kiosks",
+  "Employee dashboards",
+  "Timesheet management",
+  "Excel & CSV exports",
+  "No setup fees",
+];
 
 function RegisterLink({ compact = false }: { compact?: boolean }) {
   return (
@@ -179,17 +188,33 @@ export default function Home() {
             <div>
               <p className={styles.eyebrow}><span /> Venue pricing</p>
               <h2 id="pricing-title">One venue.<br /><em>Unlimited staff.</em></h2>
-              <p className={styles.pricingText}>Both options include the shared kiosk, weekly timesheets and payroll exports for your whole team.</p>
+              <p className={styles.pricingText}>One simple price for your whole team. Every feature included, whichever way you pay.</p>
             </div>
             <div className={styles.plan}>
               <dl className={styles.rates}>
-                <div><dt>Monthly</dt><dd><strong>${venuePlan.monthly}</strong> / month</dd></div>
-                <div><dt>Annual</dt><dd><strong>${venuePlan.yearly}</strong> / year</dd></div>
+                <div className={styles.rate}>
+                  <dt>Monthly</dt>
+                  <dd className={styles.rateAmount}><strong>${venuePlan.monthly}</strong><span>/ month</span></dd>
+                  <dd className={styles.billingNote}>Billed monthly</dd>
+                </div>
+                <div className={`${styles.rate} ${styles.annualRate}`}>
+                  <dt>Annual <span className={styles.saving}>Save {Math.round(annualSaving / (venuePlan.monthly * 12) * 100)}%</span></dt>
+                  <dd className={styles.rateAmount}><strong>${venuePlan.yearly / 12}</strong><span>/ month</span></dd>
+                  <dd className={styles.billingNote}>${venuePlan.yearly} billed annually</dd>
+                </div>
               </dl>
-              <p className={styles.currency}>Prices in AUD. Save ${venuePlan.monthly * 12 - venuePlan.yearly} a year with annual billing.</p>
+              <p className={styles.currency}>All prices in AUD, per venue. Save ${annualSaving} a year with annual billing.</p>
+              <div className={styles.included}>
+                <h3>Everything you need. Included in both.</h3>
+                <ul className={styles.featureList}>
+                  {includedFeatures.map((feature) => (
+                    <li key={feature}><Check size={18} strokeWidth={1.8} aria-hidden /><span>{feature}</span></li>
+                  ))}
+                </ul>
+              </div>
               <div className={styles.planAction}>
-                <RegisterLink />
-                <p>Send a venue enquiry and we’ll be in touch to set up your workspace.</p>
+                <Link className={styles.primaryButton} href={registerPath}>Register your venue</Link>
+                <p>Choose your billing option at checkout. We’ll be in touch after payment to set up your workspace.</p>
               </div>
             </div>
           </div>

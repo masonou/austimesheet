@@ -16,7 +16,10 @@ export async function proxy(request: NextRequest) {
     });
   if (!origin) return deny();
   const write = !["GET", "HEAD"].includes(request.method);
-  if (write && request.headers.get("origin") !== origin.origin) return deny();
+  // Stripe webhooks authenticate their raw body using Stripe-Signature. Browsers
+  // still require the exact same Origin for every other write endpoint.
+  const stripeWebhook = app && path === "/api/stripe/webhook" && request.method === "POST";
+  if (write && !stripeWebhook && request.headers.get("origin") !== origin.origin) return deny();
 
   // Next also uses forwarding headers when handling redirects from Server Actions.
   request.headers.set("x-forwarded-host", origin.host);

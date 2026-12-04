@@ -16,7 +16,9 @@ Open [localhost:3000](http://localhost:3000). Keep the existing `NEXT_PUBLIC_SUP
 | Route | What works |
 | --- | --- |
 | `/` | Public landing page with a demonstration, pricing information and a venue registration link. |
-| `/account/register` | Review pricing and request venue setup with a venue name and contact email. |
+| `/account/register` | Choose monthly or annual billing, enter venue/contact details and continue to Stripe-hosted checkout. |
+| `/account/register/complete` | Confirm a paid registration in the original checkout browser. A URL alone never grants workspace access. |
+| `/api/stripe/webhook` | Signature-verified Stripe payment and subscription notifications. |
 | `/account/sign-in` | Email/password sign-in for staff and administrators. |
 | `/workspace` | Requires sign-in. Opens a sole membership directly, offers a choice for multiple memberships, or shows access instructions for an unassigned account. |
 | `/workspace/[org]/employee` | Real, read-only weekly sessions for the signed-in employee, with clock times, notes, review state and a weekly total. |
@@ -32,27 +34,69 @@ Session entry uses one **Work date**, clock-in and clock-out times, and **Finish
 
 Sessions left open for 24 hours are flagged on Timesheets and Reports, including older open sessions that overlap the selected period. **Correct session** opens the record for an administrator to enter the actual finish. Open sessions contribute no payroll hours and are never automatically closed with a guessed time. Completed sessions lasting 24 hours or longer receive a report warning to check before payroll, and remain included in totals. Report previews show times with **Next day** or the actual number of days later; downloads retain full dates and timezone offsets.
 
-## Venue registration enquiries
+## Paid venue registration and Stripe setup
 
-The landing page and enquiry form read their monthly and annual AUD prices from [the venue plan](src/lib/venue-plan.ts).
+The landing page and registration form display AUD $20/month or $180 billed annually ($15/month), with no free trial. One subscription covers one venue with unlimited staff and kiosks. Payment is collected during public registration, before manual workspace setup. The business is not currently registered for Australian GST, so automatic tax collection is disabled; both advertised amounts are final. Prices in Stripe use inclusive tax behavior to preserve these totals if tax collection is configured in a future change. Do not enable tax collection without reviewing the business’s registration and pricing requirements.
 
-Apply [the venue enquiry migration](supabase/migrations/20261129000100_venue_enquiries.sql) before opening registration. The form uses the existing server-side Supabase configuration. Each submission goes into a private inbox. The database accepts five new enquiries per network per hour on Vercel. Other hosts share one rate limit. Retries for the same pending venue and email produce one entry.
+Before enabling checkout:
 
-As the database owner, open Supabase SQL Editor to review outstanding requests.
+1. Apply [the billing migration](supabase/migrations/20261204000100_venue_billing.sql) in Supabase SQL Editor as the database owner. It creates private registration, request-limit and webhook-deduplication tables and narrowly granted functions. The app never applies migrations automatically.
+2. Configure the server-only environment variables below. Keep sandbox and live credentials, Prices, portal configuration and webhook signing secrets in their matching environments. These variables must never have a `NEXT_PUBLIC_` prefix. Local `.env.local` is ignored by Git.
+3. In the same Stripe environment, create one **Shiftbook — one venue** product and two licensed recurring Prices: AUD 2,000 cents every month and AUD 18,000 cents every year, quantity one, with inclusive tax behavior. There are no trial days, discounts, added tax, usage charges or per-seat charges. The application checks the amount, currency, recurrence and tax behavior before opening checkout. Existing subscription prices must remain configured while those subscriptions are in use.
+4. Configure a Stripe customer portal that allows invoice history, payment-method updates and cancellation at the end of the billing period. Save its configuration ID. Billing-interval changes are not enabled in the initial portal configuration.
+5. After deploying the webhook route, create a webhook event destination for `https://www.shiftbook.com.au/api/stripe/webhook` in the matching Stripe environment. Use snapshot events with the SDK’s API version (`2026-11-18.endive`). Subscribe to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`. Save the destination’s signing secret as `STRIPE_WEBHOOK_SECRET`. Stripe signatures authenticate this one endpoint; all other write endpoints retain their exact-Origin checks. Checkout stays unavailable until a webhook secret is configured.
 
-```sql
-select id, received_at, venue_name, contact_email
-from timesheet_private.venue_enquiries
-where handled_at is null
-order by received_at;
+```dotenv
+STRIPE_SECRET_KEY=<sandbox-or-live-secret-key>
+STRIPE_MONTHLY_PRICE_ID=<monthly-price-id>
+STRIPE_ANNUAL_PRICE_ID=<annual-price-id>
+STRIPE_PORTAL_CONFIGURATION_ID=<portal-configuration-id>
+STRIPE_WEBHOOK_SECRET=<matching-webhook-signing-secret>
 ```
 
-Email the venue contact to arrange setup and their choice of monthly or annual billing. After confirming the owner’s email, follow steps 4 and 5 of the [initial administrator and workplace setup](#initial-phase-1-setup-for-an-empty-project). Mark the enquiry handled using its ID.
+### Local webhook testing
+
+On this workstation, `stripe` resolves to the older `/usr/local/bin/stripe` (1.37.1). The newer CLI (1.55.20) is already installed at `~/.stripe/bin/stripe`. Use its full path; another global installation or update is not needed to run the listener.
+
+In a terminal, check the version and start the sandbox webhook listener:
+
+```sh
+~/.stripe/bin/stripe --version
+~/.stripe/bin/stripe listen --latest --all-snapshot --forward-to http://localhost:3000/api/stripe/webhook
+```
+
+The listener must be authenticated to the same sandbox as `STRIPE_SECRET_KEY`. If it reports an authentication error, run `~/.stripe/bin/stripe login` and select that sandbox, then run the listener again. `--all-snapshot` selects the event format this integration handles; forwarding requires an event-selection flag. `--latest` uses the latest event API version rather than the account’s older default.
+
+Leave the listener running. Put its printed `whsec_…` signing secret in `.env.local` as `STRIPE_WEBHOOK_SECRET`, then start or restart `npm run dev` in a second terminal. If Next.js runs on a port other than 3000, change the forwarding URL to match. A listener secret is different from a Dashboard destination’s secret; use the latter for the deployed website.
+
+Optionally, select the newer CLI for the current terminal session with `export PATH="$HOME/.stripe/bin:$PATH"`. Then `stripe --version` should report 1.55.20, and `stripe` can be used without its full path. This does not edit shell startup files or remove the older executable.
+
+### Registration records and onboarding
+
+Registration limits each trusted Vercel network source to 20 attempts per hour. Other hosts share one source limit. A private browser cookie proves ownership of a pending checkout; retries reuse the saved session, concurrent attempts are leased, and changing billing expires the old session before creating another. A failed creation that never returned a session can retry after its 90-second lease. A registration started in another browser requires assistance to resume, preventing a stranger from retrieving its payment URL. Unpaid registrations never enter the setup queue.
+
+Payment confirmation retrieves the canonical Stripe session and subscription, validates the price, quantity, amount, currency and registration identity, and records the result transactionally. Webhooks work even when the customer never returns to the site. Duplicate events do not duplicate registrations, old events cannot regress newer event state, and canceled subscriptions cannot be revived by racing requests. A browser return requires the original cookie and performs the same reconciliation; it does not grant an organisation membership.
+
+As the database owner, review paid registrations awaiting workspace setup:
 
 ```sql
-update timesheet_private.venue_enquiries set handled_at = now()
-where id = 'REPLACE_WITH_ENQUIRY_UUID' and handled_at is null;
+select id, paid_at, venue_name, contact_email, subscription_plan, subscription_status
+from timesheet_private.venue_registrations
+where paid_at is not null and organisation_id is null and subscription_status = 'active'
+order by paid_at;
 ```
+
+Email the venue contact to arrange setup. After confirming the owner’s email, follow steps 4 and 5 of the [initial administrator and workplace setup](#initial-phase-1-setup-for-an-empty-project), then link the paid registration to its new organisation:
+
+```sql
+select public.link_paid_venue_registration(
+  'REPLACE_WITH_REGISTRATION_UUID', 'REPLACE_WITH_ORGANISATION_UUID'
+);
+```
+
+The link requires an active paid subscription and a confirmed, active venue administrator whose email matches the registration. Once linked, **Admin → Account → Manage billing** opens Stripe’s portal using the venue’s stored customer ID, never a browser-supplied ID. Employees and administrators of other venues cannot access its billing. Renewals, failures and cancellations synchronize billing status. Existing workspaces and their access policies are unchanged; this change does not automatically suspend workspace access for overdue or canceled subscriptions. Review those statuses operationally until an access policy is defined.
+
+Legacy enquiries remain in `timesheet_private.venue_enquiries` and can still be processed separately; the new public form creates paid registrations instead. `npm test` covers price validation, confirmation, signature validation and database permissions/retries. `npm run test:browser` uses an isolated database and Stripe fixture to cover annual/monthly selection, cancellation and plan changes, verified/replayed webhooks, proof-protected confirmation and prevention of a second payment. Neither test uses real keys or creates real charges.
 
 ## Phase 3C reporting
 

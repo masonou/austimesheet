@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { randomBytes, randomUUID, createHmac, createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { testDatabase, workplace, roleQuery } from "./kiosk-db.mjs";
 
 // Local Auth/HTTP adapter for browser tests. All profile, registration, attendance
@@ -7,6 +8,7 @@ import { testDatabase, workplace, roleQuery } from "./kiosk-db.mjs";
 export async function browserFixture() {
   const db = await testDatabase(),
     f = await workplace(db);
+  await db.exec(await readFile(new URL("../supabase/migrations/20261204000100_venue_billing.sql", import.meta.url), "utf8"));
   const harbour = (
     await db.query(
       "insert into organisations(name) values ('Harbour Pub') returning id",
@@ -105,6 +107,13 @@ export async function browserFixture() {
     };
   }
   const signatures = {
+    begin_venue_registration: ["venue", "email", "source_key", "access_key", "billing", "lease_key"],
+    rotate_venue_checkout: ["registration", "access_key", "lease_key", "previous_checkout", "billing"],
+    finish_venue_checkout: ["registration", "access_key", "lease_key", "checkout"],
+    venue_registration_for_checkout: ["checkout", "access_key"],
+    venue_registration_for_event: ["registration"],
+    record_venue_subscription: ["registration", "checkout", "customer", "subscription", "billing", "subscription_state", "period_end", "cancel_at_end", "stripe_event", "event_time", "expected_version"],
+    venue_billing: ["org"],
     submit_venue_enquiry: ["venue", "email", "source_key"],
     create_employee: [
       "org",
@@ -162,6 +171,12 @@ export async function browserFixture() {
     kiosk_receipt: ["credential_digest", "attempt_id", "submission"],
   };
   let dropClockResponse = false;
+  const stripePrices = new Map(["monthly", "annual"].map(plan => ["price_fixture_" + plan, {
+    id: "price_fixture_" + plan, object: "price", active: true, currency: "aud", unit_amount: plan === "monthly" ? 2000 : 18000,
+    type: "recurring", tax_behavior: "inclusive", livemode: false, product: "prod_fixture",
+    recurring: { interval: plan === "monthly" ? "month" : "year", interval_count: 1, usage_type: "licensed" },
+  }]));
+  const stripeSessions = new Map(), stripeSubscriptions = new Map(), stripeIdempotency = new Map();
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, "http://localhost").pathname;
     const send = (status, val) => {
@@ -174,9 +189,40 @@ export async function browserFixture() {
     try {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
-      const body = chunks.length
-        ? JSON.parse(Buffer.concat(chunks).toString())
-        : {};
+      const raw = Buffer.concat(chunks).toString();
+      const body = !raw ? {} : req.headers["content-type"]?.includes("application/x-www-form-urlencoded")
+        ? Object.fromEntries(new URLSearchParams(raw)) : JSON.parse(raw);
+      if (path.startsWith("/test/stripe/v1/")) {
+        const resource = path.slice("/test/stripe".length);
+        if (resource.startsWith("/v1/prices/")) return send(200, stripePrices.get(resource.split("/").pop()));
+        if (resource.startsWith("/v1/subscriptions/")) return send(200, stripeSubscriptions.get(resource.split("/").pop()));
+        if (resource === "/v1/checkout/sessions" && req.method === "POST") {
+          const previous = stripeIdempotency.get(req.headers["idempotency-key"]);
+          if (previous) return send(200, previous);
+          const id = "cs_test_" + randomUUID().replaceAll("-", "");
+          const price = stripePrices.get(body["line_items[0][price]"]);
+          const session = { id, object: "checkout.session", status: "open", payment_status: "unpaid", mode: body.mode,
+            currency: "aud", amount_total: price.unit_amount, livemode: false,
+            metadata: { application: body["metadata[application]"], registration_id: body["metadata[registration_id]"] },
+            client_reference_id: body.client_reference_id, customer_email: body.customer_email,
+            line_items: { object: "list", data: [{ price, quantity: Number(body["line_items[0][quantity]"]) }] },
+            url: "https://checkout.stripe.com/c/pay/" + id, success_url: body.success_url.replace("{CHECKOUT_SESSION_ID}", id), cancel_url: body.cancel_url,
+            request: body,
+          };
+          stripeSessions.set(id, session);
+          stripeIdempotency.set(req.headers["idempotency-key"],session);
+          return send(200,session);
+        }
+        const id = resource.split("/")[4], session = stripeSessions.get(id);
+        if (session) {
+          if (resource.endsWith("/expire")) {
+            if (session.status !== "open") return send(400,{ error: { message: "Session cannot expire" } });
+            session.status = "expired";
+          }
+          return send(200,session);
+        }
+        return send(404,{error:{message:"Unknown Stripe fixture resource"}});
+      }
       const token = req.headers.authorization?.slice(7),
         user = accounts.get(token);
       const role =
@@ -479,6 +525,18 @@ export async function browserFixture() {
     harbourEmployee,
     formerEmployee,
     existingEmail,
+    stripeSessions: () => [...stripeSessions.values()],
+    paidRegistrations: async () => (await db.query("select id,checkout_id,subscription_status from timesheet_private.venue_registrations where paid_at is not null")).rows,
+    payCheckout: id => {
+      const session = stripeSessions.get(id);
+      session.status = "complete"; session.payment_status = "paid";
+      session.customer = "cus_" + id; session.subscription = "sub_" + id;
+      stripeSubscriptions.set(session.subscription, { id: session.subscription, object: "subscription", customer: session.customer,
+        metadata: session.metadata, livemode: false, status: "active", cancel_at_period_end: false,
+        items: { data: [{ price: session.line_items.data[0].price, quantity: 1, current_period_end: Math.floor(Date.now()/1000)+30*86400 }] },
+      });
+      return session;
+    },
     extendOvernightSession: async () => {
       await db.query("update work_sessions set ended_at='2025-11-23T02:00:00+10:00' where organisation_id=$1 and started_at='2025-11-20T22:00:00+10:00'", [f.org]);
     },
@@ -502,6 +560,7 @@ export async function browserFixture() {
     failNextContactEmail: () => { failNextContactEmail = true; },
     resetContactCooldown: async () => { await db.query("update timesheet_private.contact_email_limits set requested_at=clock_timestamp()-interval '61 seconds'"); },
     resendEndpoint: "http://127.0.0.1:" + server.address().port + "/test/resend/emails",
+    stripeEndpoint: "http://127.0.0.1:" + server.address().port + "/test/stripe",
     dropReply: () => {
       dropClockResponse = true;
     },
@@ -513,6 +572,10 @@ export async function browserFixture() {
       SHIFTBOOK_PIN_ENCRYPTION_KEY: random(),
       RESEND_KEY: resendKey,
       RESEND_FROM: "",
+      STRIPE_SECRET_KEY: "sk_test_fixture_not_a_real_key",
+      STRIPE_WEBHOOK_SECRET: "whsec_fixture_not_a_real_secret",
+      STRIPE_MONTHLY_PRICE_ID: "price_fixture_monthly",
+      STRIPE_ANNUAL_PRICE_ID: "price_fixture_annual",
     },
     close: async () => {
       server.closeAllConnections();

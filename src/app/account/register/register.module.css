@@ -44,6 +44,16 @@
   display: grid;
   gap: 1.25rem;
 }
+.billingOptions { display: grid; gap: .65rem; border: 0; padding: 0; min-width: 0; }
+.billingOptions legend { font-weight: 600; margin-bottom: .6rem; }
+.form .billingOptions label { display: flex; align-items: center; gap: .75rem; padding: .9rem; margin: 0; border: 1px solid #cbd4bf; border-radius: .6rem; cursor: pointer; }
+.billingOptions label:has(input:checked) { background: #ecf1e4; border-color: #537155; }
+.billingOptions input { width: 1.1rem; height: 1.1rem; accent-color: #193e33; flex-shrink: 0; }
+.billingOptions input:focus-visible { outline: 2px solid #537155; outline-offset: 4px; }
+.billingOptions strong { font-size: 1rem; }
+.billingOptions small { display: block; font-weight: 400; font-size: .875rem; margin-top: .25rem; }
+.paymentNote { color: #47594e; font-size: .875rem; line-height: 1.5; }
+.notice { padding: .85rem; margin-bottom: 1rem; border-radius: .5rem; background: #ecf1e4; color: #2a4839; line-height: 1.5; }
 .price {
   display: grid;
   gap: .15rem;

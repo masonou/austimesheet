@@ -1,4 +1,5 @@
 import { verifyDemo } from "./demo-workflow.mjs";
+import { verifyRegistration } from "./registration-workflow.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -56,8 +57,9 @@ try {
       env: {
         ...process.env,
         ...fixture.env,
-        NODE_OPTIONS: (process.env.NODE_OPTIONS ?? "") + " --import=" + pathToFileURL(join(process.cwd(), "tests/resend-fetch-fixture.mjs")).href,
+        NODE_OPTIONS: (process.env.NODE_OPTIONS ?? "") + " --import=" + pathToFileURL(join(process.cwd(), "tests/resend-fetch-fixture.mjs")).href + " --import=" + pathToFileURL(join(process.cwd(), "tests/stripe-fetch-fixture.mjs")).href,
         SHIFTBOOK_TEST_RESEND_ENDPOINT: fixture.resendEndpoint,
+        SHIFTBOOK_TEST_STRIPE_ENDPOINT: fixture.stripeEndpoint,
         SHIFTBOOK_APP_ORIGIN: base,
         SHIFTBOOK_KIOSK_ORIGIN: kioskOrigin,
         NEXT_TELEMETRY_DISABLED: "1",
@@ -96,17 +98,7 @@ try {
   let admin = await tablet.newPage();
   const employee = await browser.newPage();
   let kiosk;
-  await admin.goto(base);
-  await admin.locator("figure img").evaluate((image) => image.decode());
-  await admin.getByRole("link", { name: "Pricing", exact: true }).click();
-  await admin.locator("#pricing").getByRole("link", { name: "Register your venue" }).click();
-  await admin.waitForURL("**/account/register");
-  await admin.getByLabel("Venue name").fill("Sample Café");
-  await admin.getByLabel("Contact email").fill("owner@example.test");
-  await admin.getByRole("button", { name: "Send venue request" }).click();
-  await admin.getByRole("heading", { name: "Request received." }).waitFor();
-  await admin.getByRole("link", { name: "Explore the sample workspace" }).click();
-  await admin.waitForURL("**/preview/admin");
+  await verifyRegistration(admin, fixture, base);
   await verifyDemo(admin);
   await employee.goto(base + "/workspace");
   await employee.waitForURL(signInUrl);

@@ -1,56 +1,39 @@
 "use client";
 
-import Link from "next/link";
-import { useActionState, useEffect, useRef, useState } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { venuePlan } from "@/lib/venue-plan";
 import { submitVenueEnquiry } from "./actions";
 import styles from "./register.module.css";
 
-export function VenueEnquiry() {
+export function VenueEnquiry({ cancelled = false }: { cancelled?: boolean }) {
   const [state, submit, pending] = useActionState(submitVenueEnquiry, {});
   const [venue, setVenue] = useState("");
   const [email, setEmail] = useState("");
-  const confirmation = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    if (state.sentTo) confirmation.current?.focus();
-  }, [state.sentTo]);
-
-  if (state.sentTo) {
-    return (
-      <section className={styles.card}>
-        <span className={styles.check}>
-          <Check size={24} aria-hidden />
-        </span>
-        <h1 ref={confirmation} tabIndex={-1}>
-          Request received.
-        </h1>
-        <p className={styles.intro}>
-          We’ll email <strong>{state.sentTo}</strong> to arrange your workspace
-          and help you get started.
-        </p>
-        <Link className={styles.demo} href="/preview/admin">
-          Explore the sample workspace <ArrowRight size={17} aria-hidden />
-        </Link>
-      </section>
-    );
-  }
 
   return (
     <section className={styles.card}>
       <h1>Register your venue.</h1>
       <p className={styles.intro}>
-        Send us your details. We’ll email you to arrange setup and help you
-        clock in your first shift.
+        Choose your billing option and pay securely with Stripe. After payment,
+        we’ll email you to arrange your workspace setup.
       </p>
       <p className={styles.price}>
         <strong>Unlimited staff</strong>
-        <span>AUD ${venuePlan.monthly} per month or ${venuePlan.yearly} per year</span>
+        <span>AUD ${venuePlan.monthly}/month, or ${venuePlan.yearly / 12}/month billed annually (${venuePlan.yearly}/year).</span>
       </p>
+      {cancelled && <p className={styles.notice} role="status">Checkout was cancelled. You can review your details and continue when you’re ready.</p>}
       <form action={submit} className={styles.form}>
+        <fieldset className={styles.billingOptions} aria-describedby={state.field === "plan" ? "enquiry-error" : undefined}>
+          <legend>Billing option</legend>
+          <label><input type="radio" name="plan" value="monthly" defaultChecked required />
+            <span><strong>Monthly · ${venuePlan.monthly}/month</strong><small>Billed monthly</small></span>
+          </label>
+          <label><input type="radio" name="plan" value="annual" required />
+            <span><strong>Annual · ${venuePlan.yearly / 12}/month</strong><small>${venuePlan.yearly} billed annually · Save 25%</small></span>
+          </label>
+        </fieldset>
         <div>
           <label htmlFor="enquiry-venue">Venue name</label>
           <Input
@@ -91,9 +74,9 @@ export function VenueEnquiry() {
           </p>
         )}
         <Button type="submit" disabled={pending}>
-          {pending ? "Sending request…" : "Send venue request"}
-          <ArrowRight size={18} aria-hidden />
+          {pending ? "Opening checkout…" : "Continue to payment"}
         </Button>
+        <p className={styles.paymentNote}>Prices are in AUD. Your subscription starts on payment and renews at your chosen billing interval.</p>
       </form>
     </section>
   );
