@@ -214,7 +214,7 @@ export default function Home() {
               </div>
               <div className={styles.planAction}>
                 <Link className={styles.primaryButton} href={registerPath}>Register your venue</Link>
-                <p>Choose your billing option at checkout. We’ll be in touch after payment to set up your workspace.</p>
+                <p>Create your account, choose your billing option and start using your venue after payment.</p>
               </div>
             </div>
           </div>

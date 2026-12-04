@@ -40,6 +40,10 @@
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
+.stepLabel { color: #537155; font-size: .875rem; font-weight: 600; margin-bottom: .75rem; }
+.venueReady { display: block; padding: .9rem 1rem; margin-bottom: 1rem; background: #ecf1e4; border: 1px solid #cbd4bf; border-radius: .6rem; color: #193e33; font-weight: 600; }
+.form select { width: 100%; min-height: 44px; border: 1px solid #cbd4bf; border-radius: .5rem; padding: .65rem 2.5rem .65rem .75rem; background-color: #fffefa; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23193e33' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .75rem center; font-size: 1rem; }
+.form select:focus-visible { outline: 2px solid #537155; outline-offset: 2px; }
 .form {
   display: grid;
   gap: 1.25rem;
@@ -53,6 +57,7 @@
 .billingOptions strong { font-size: 1rem; }
 .billingOptions small { display: block; font-weight: 400; font-size: .875rem; margin-top: .25rem; }
 .paymentNote { color: #47594e; font-size: .875rem; line-height: 1.5; }
+.card > .paymentNote { margin-top: 1rem; }
 .notice { padding: .85rem; margin-bottom: 1rem; border-radius: .5rem; background: #ecf1e4; color: #2a4839; line-height: 1.5; }
 .price {
   display: grid;

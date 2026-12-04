@@ -4,20 +4,21 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { venuePlan } from "@/lib/venue-plan";
+import { venueTimezones, type OwnerVenue } from "@/lib/venue-registration";
 import { submitVenueEnquiry } from "./actions";
 import styles from "./register.module.css";
 
-export function VenueEnquiry({ cancelled = false }: { cancelled?: boolean }) {
+export function VenueEnquiry({ cancelled = false, email, draft }: { cancelled?: boolean; email: string; draft?: OwnerVenue }) {
   const [state, submit, pending] = useActionState(submitVenueEnquiry, {});
-  const [venue, setVenue] = useState("");
-  const [email, setEmail] = useState("");
+  const [venue, setVenue] = useState(draft?.venue_name ?? "");
 
   return (
     <section className={styles.card}>
+      <p className={styles.stepLabel}>Your venue &amp; billing</p>
       <h1>Register your venue.</h1>
       <p className={styles.intro}>
-        Choose your billing option and pay securely with Stripe. After payment,
-        we’ll email you to arrange your workspace setup.
+        Choose your billing option and pay securely with Stripe. Your venue will
+        be ready to use as soon as payment is confirmed.
       </p>
       <p className={styles.price}>
         <strong>Unlimited staff</strong>
@@ -27,10 +28,10 @@ export function VenueEnquiry({ cancelled = false }: { cancelled?: boolean }) {
       <form action={submit} className={styles.form}>
         <fieldset className={styles.billingOptions} aria-describedby={state.field === "plan" ? "enquiry-error" : undefined}>
           <legend>Billing option</legend>
-          <label><input type="radio" name="plan" value="monthly" defaultChecked required />
+          <label><input type="radio" name="plan" value="monthly" defaultChecked={draft?.plan !== "annual"} required />
             <span><strong>Monthly · ${venuePlan.monthly}/month</strong><small>Billed monthly</small></span>
           </label>
-          <label><input type="radio" name="plan" value="annual" required />
+          <label><input type="radio" name="plan" value="annual" defaultChecked={draft?.plan === "annual"} required />
             <span><strong>Annual · ${venuePlan.yearly / 12}/month</strong><small>${venuePlan.yearly} billed annually · Save 25%</small></span>
           </label>
         </fieldset>
@@ -51,7 +52,7 @@ export function VenueEnquiry({ cancelled = false }: { cancelled?: boolean }) {
           />
         </div>
         <div>
-          <label htmlFor="enquiry-email">Contact email</label>
+          <label htmlFor="enquiry-email">Verified email</label>
           <Input
             id="enquiry-email"
             name="email"
@@ -61,12 +62,19 @@ export function VenueEnquiry({ cancelled = false }: { cancelled?: boolean }) {
             required
             maxLength={254}
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            readOnly
             aria-invalid={state.field === "email"}
             aria-describedby={
               state.field === "email" ? "enquiry-error" : undefined
             }
           />
+        </div>
+        <div><label htmlFor="venue-timezone">Venue timezone</label>
+          <select id="venue-timezone" name="timezone" defaultValue={draft?.timezone ?? "Australia/Brisbane"} required
+            aria-invalid={state.field === "timezone"} aria-describedby={state.field === "timezone" ? "enquiry-error" : undefined}>
+            {venueTimezones.map(([zone, label]) => <option key={zone} value={zone}>{label}</option>)}
+          </select>
+          <p className={styles.paymentNote}>Clock-in times and weekly reports follow this timezone.</p>
         </div>
         {state.error && (
           <p id="enquiry-error" className="error" role="alert">

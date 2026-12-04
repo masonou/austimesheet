@@ -28,7 +28,7 @@ export async function signIn(_: string, form: FormData) {
     password,
   });
   if (error) return "Sign-in failed. Check your details and try again.";
-  redirect("/workspace");
+  redirect(form.get("next") === "register" ? "/account/register" : "/workspace");
 }
 
 export async function signOut() {

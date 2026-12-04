@@ -9,6 +9,7 @@ export async function browserFixture() {
   const db = await testDatabase(),
     f = await workplace(db);
   await db.exec(await readFile(new URL("../supabase/migrations/20261204000100_venue_billing.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../supabase/migrations/20261204000200_self_service_registration.sql", import.meta.url), "utf8"));
   const harbour = (
     await db.query(
       "insert into organisations(name) values ('Harbour Pub') returning id",
@@ -36,6 +37,7 @@ export async function browserFixture() {
   const pendingEmails = new Map();
   const confirmationCodes = new Map();
   const recoveryTokens = new Map();
+  const ownerTokens = new Map(), sentOwnerEmails = [];
   const sentPasswordEmails = [];
   const sentContactEmails = [];
   const sentInvitations = [];
@@ -107,6 +109,12 @@ export async function browserFixture() {
     };
   }
   const signatures = {
+    reserve_owner_verification: ["address", "source_key"],
+    owner_registration_account: [],
+    begin_owner_registration: ["actor", "venue", "source_key", "access_key", "billing", "lease_key", "zone"],
+    owner_venue_registrations: [],
+    owner_registration_for_checkout: ["checkout"],
+    provision_paid_venue: ["registration"],
     begin_venue_registration: ["venue", "email", "source_key", "access_key", "billing", "lease_key"],
     rotate_venue_checkout: ["registration", "access_key", "lease_key", "previous_checkout", "billing"],
     finish_venue_checkout: ["registration", "access_key", "lease_key", "checkout"],
@@ -176,7 +184,7 @@ export async function browserFixture() {
     type: "recurring", tax_behavior: "inclusive", livemode: false, product: "prod_fixture",
     recurring: { interval: plan === "monthly" ? "month" : "year", interval_count: 1, usage_type: "licensed" },
   }]));
-  const stripeSessions = new Map(), stripeSubscriptions = new Map(), stripeIdempotency = new Map();
+  const stripeSessions = new Map(), stripeSubscriptions = new Map(), stripeIdempotency = new Map(), portalRequests = [];
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, "http://localhost").pathname;
     const send = (status, val) => {
@@ -194,6 +202,10 @@ export async function browserFixture() {
         ? Object.fromEntries(new URLSearchParams(raw)) : JSON.parse(raw);
       if (path.startsWith("/test/stripe/v1/")) {
         const resource = path.slice("/test/stripe".length);
+        if (resource === "/v1/billing_portal/sessions" && req.method === "POST") {
+          portalRequests.push(body);
+          return send(200,{id:"bps_fixture",url:"https://billing.stripe.com/p/session/fixture"});
+        }
         if (resource.startsWith("/v1/prices/")) return send(200, stripePrices.get(resource.split("/").pop()));
         if (resource.startsWith("/v1/subscriptions/")) return send(200, stripeSubscriptions.get(resource.split("/").pop()));
         if (resource === "/v1/checkout/sessions" && req.method === "POST") {
@@ -233,6 +245,11 @@ export async function browserFixture() {
             : "anon";
       if (path === "/test/resend/emails") {
         if (req.headers.authorization !== "Bearer " + resendKey) return send(401, {});
+        if (body.subject === "Verify your email to register with Shiftbook") {
+          if (body.to?.length !== 1 || !ids.has(body.to[0]) || !body.text?.includes("flow=venue-registration")) return send(422,{});
+          sentOwnerEmails.push(body);
+          return send(200,{id:randomUUID()});
+        }
         if (body.subject?.startsWith("You’re invited to ")) {
           if (failNextInvitationEmail) { failNextInvitationEmail = false; return send(503, { message: "Simulated invitation failure" }); }
           if (body.from !== "Shiftbook <support@mail.shiftbook.com.au>" || body.to?.length !== 1 || !ids.has(body.to[0])) return send(422, {});
@@ -258,6 +275,17 @@ export async function browserFixture() {
         return send(200, { id: randomUUID() });
       }
       if (path === "/auth/v1/admin/generate_link") {
+        if (role === "service_role" && body.type === "magiclink") {
+          let id=ids.get(body.email);
+          if(!id) {
+            id=randomUUID(); ids.set(body.email,id);
+            await db.query("insert into auth.users(id,email,encrypted_password) values($1,$2,'')",[id,body.email]);
+          }
+          const hash=random();
+          for(const [token,details] of ownerTokens) if(details.id===id) ownerTokens.delete(token);
+          ownerTokens.set(hash,{id,expires:Date.now()+3600000});
+          return send(200,{id,email:body.email,identities:[],hashed_token:hash,verification_type:"magiclink",email_otp:"123456",action_link:"http://localhost/verify"});
+        }
         if (role !== "service_role" || body.type !== "recovery" || !ids.has(body.email)) return send(403, {});
         const id = ids.get(body.email), hash = random();
         for (const [token, recovery] of recoveryTokens) if (recovery.id === id) recoveryTokens.delete(token);
@@ -267,6 +295,14 @@ export async function browserFixture() {
           redirect_to: body.redirectTo, action_link: "http://localhost/verify" });
       }
       if (path === "/auth/v1/verify") {
+        if(["magiclink","signup"].includes(body.type)) {
+          const verification=ownerTokens.get(body.token_hash);
+          if(!verification || verification.expires<Date.now()) return send(403,{message:"Invalid verification token"});
+          ownerTokens.delete(body.token_hash);
+          const address=[...ids.keys()].find(email=>ids.get(email)===verification.id);
+          await db.query("update auth.users set email_confirmed_at=now() where id=$1",[verification.id]);
+          return send(200,await issue(address,"otp"));
+        }
         const recovery = recoveryTokens.get(body.token_hash);
         if (body.type !== "recovery" || !recovery || recovery.expires < Date.now()) return send(403, { message: "Invalid recovery token" });
         recoveryTokens.delete(body.token_hash);
@@ -384,6 +420,7 @@ export async function browserFixture() {
               code: "weak_password", message: "Password is known to be weak", weak_password: { reasons: ["pwned"] },
             });
             passwords.set(user.email, body.password);
+            await db.query("update auth.users set encrypted_password=$1 where id=$2",[random(),user.id]);
           }
         }
         return send(200, user);
@@ -526,7 +563,10 @@ export async function browserFixture() {
     formerEmployee,
     existingEmail,
     stripeSessions: () => [...stripeSessions.values()],
-    paidRegistrations: async () => (await db.query("select id,checkout_id,subscription_status from timesheet_private.venue_registrations where paid_at is not null")).rows,
+    portalRequests: () => portalRequests,
+    sentOwnerEmails: () => sentOwnerEmails,
+    resetOwnerEmailCooldown: async () => { await db.query("update timesheet_private.owner_verification_limits set sent_at=clock_timestamp()-interval '61 seconds'"); },
+    paidRegistrations: async () => (await db.query("select id,checkout_id,subscription_status,organisation_id,owner_user_id,timezone from timesheet_private.venue_registrations where paid_at is not null")).rows,
     payCheckout: id => {
       const session = stripeSessions.get(id);
       session.status = "complete"; session.payment_status = "paid";

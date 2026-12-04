@@ -11,6 +11,7 @@ export type Registration = {
   venue_name: string;
   paid_at: string | null;
   version: number;
+  organisation_id?: string | null;
 };
 
 export const billingAmounts = { monthly: venuePlan.monthly * 100, annual: venuePlan.yearly * 100 } as const;
@@ -37,7 +38,7 @@ export function checkoutParameters(registration: Registration, priceId: string, 
     expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
     success_url: origin + "/account/register/complete?session_id={CHECKOUT_SESSION_ID}",
     cancel_url: origin + "/account/register?cancelled=1",
-    custom_text: { after_submit: { message: "After payment, we’ll email you to arrange your Shiftbook workspace setup." } },
+    custom_text: { after_submit: { message: "Your Shiftbook venue will be created automatically after payment is confirmed." } },
   };
 }
 

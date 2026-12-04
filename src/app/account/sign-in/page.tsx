@@ -7,7 +7,7 @@ import { AccountError } from "@/components/account-error";
 export const metadata = { title: "Sign in" };
 
 export default async function SignInPage({ searchParams }: PageProps<"/account/sign-in">) {
-  const { notice } = await searchParams;
+  const { notice, next } = await searchParams;
   return (
     <div className="entry">
       <header className="topbar">
@@ -24,7 +24,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/account/s
             {notice === "password-updated" && <p className="account-notice" role="status">Password changed. Sign in with your new password.</p>}
             {notice === "link-expired" && <AccountError message="That confirmation link is invalid, expired, or already used. Use Forgot password, or ask your administrator to resend your invitation." />}
             {notice === "reset-session-error" && <AccountError message="We couldn’t start your password setup session. Use Forgot password, or ask your administrator to resend your invitation." />}
-            <LoginForm />
+            <LoginForm register={next === "register"} />
             <div className="preview-link">
               <Link href="/preview/admin">
                 <PanelsTopLeft size={17} /> Explore the sample workspace

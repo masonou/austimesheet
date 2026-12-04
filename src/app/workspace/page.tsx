@@ -32,10 +32,10 @@ export default async function Workplaces() {
             </Link>
           ))
         ) : (
-          <p className="lead">
+          <div><p className="lead">
             Your account has no active workplace access. Ask your administrator
             to link your account.
-          </p>
+          </p><Link className="workplace-link" href="/account/register">Register or finish setting up your own venue</Link></div>
         )}
       </main>
     </>

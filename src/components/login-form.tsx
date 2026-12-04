@@ -7,7 +7,7 @@ import { signIn } from "@/app/auth-actions";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
-export function LoginForm() {
+export function LoginForm({ register = false }: { register?: boolean }) {
   const [error, submit, pending] = useActionState(signIn, "");
   const [visible, setVisible] = useState(false);
   const [email, setEmail] = useState("");
@@ -15,6 +15,7 @@ export function LoginForm() {
 
   return (
     <form action={submit} className="login-form">
+      {register && <input type="hidden" name="next" value="register" />}
       <label htmlFor="email">Work email</label>
       <Input
         id="email"

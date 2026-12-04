@@ -45,7 +45,7 @@ export async function proxy(request: NextRequest) {
     return response;
   }
   if (restaurantPath(path) || path === "/kiosk") return deny();
-  if (path !== "/workspace" && !path.startsWith("/workspace/"))
+  if (path !== "/workspace" && !path.startsWith("/workspace/") && path !== "/account/register" && !path.startsWith("/account/register/"))
     return NextResponse.next({ request });
   const { url, key } = supabaseConfig();
   let response = NextResponse.next({ request });

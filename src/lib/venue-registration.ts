@@ -1,0 +1,17 @@
+export const venueTimezones = [
+  ["Australia/Brisbane", "Queensland — Brisbane"],
+  ["Australia/Sydney", "New South Wales / ACT — Sydney"],
+  ["Australia/Melbourne", "Victoria — Melbourne"],
+  ["Australia/Adelaide", "South Australia — Adelaide"],
+  ["Australia/Perth", "Western Australia — Perth"],
+  ["Australia/Hobart", "Tasmania — Hobart"],
+  ["Australia/Darwin", "Northern Territory — Darwin"],
+  ["Australia/Broken_Hill", "Broken Hill"],
+  ["Australia/Eucla", "Eucla"],
+  ["Australia/Lord_Howe", "Lord Howe Island"],
+  ["Australia/Lindeman", "Lindeman Island"],
+] as const;
+
+export const validVenueTimezone = (value: unknown): value is string => typeof value === "string" && venueTimezones.some(([zone]) => zone === value);
+export type OwnerRegistrationAccount = { id: string; email: string; needs_password: boolean; staff_invitation_pending: boolean };
+export type OwnerVenue = { id: string; venue_name: string; plan: "monthly" | "annual"; timezone: string; paid_at: string | null; organisation_id: string | null; checkout_id: string | null; subscription_status: string | null };

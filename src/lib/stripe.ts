@@ -1,12 +1,7 @@
 import "server-only";
 import Stripe from "stripe";
-import { createHash } from "node:crypto";
 import { serviceClient } from "./supabase/service";
 import { isBillingPlan, paidCheckoutMatches, stripeId, validateBillingPrice, type BillingPlan, type Registration } from "./billing";
-
-export const checkoutCookie = "shiftbook-checkout";
-export const accessDigest = (proof: string) => createHash("sha256").update("shiftbook-checkout:" + proof).digest("hex");
-export const validCheckoutProof = (proof: unknown): proof is string => typeof proof === "string" && /^[a-f0-9]{64}$/.test(proof);
 
 export function stripeClient() {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -20,17 +15,8 @@ export function billingPriceId(plan: BillingPlan) {
   return id;
 }
 
-export async function registrationForCheckout(sessionId: string, proof: string): Promise<Registration | null> {
-  if (!/^cs_(test_|live_)?[A-Za-z0-9_]+$/.test(sessionId) || !validCheckoutProof(proof)) return null;
-  const { data, error } = await serviceClient().rpc("venue_registration_for_checkout", {
-    checkout: sessionId, access_key: accessDigest(proof),
-  });
-  if (error) throw new Error("Could not read registration.");
-  return data;
-}
-
 // Always retrieve current Stripe objects: webhook delivery order is not guaranteed.
-// The same reconciliation also runs on return from Checkout, under the browser proof.
+// The same reconciliation also runs on return from Checkout for its signed-in owner.
 export async function reconcileRegistration(registrationId: string, eventId: string | null = null, eventCreated: number | null = null) {
   const db = serviceClient();
   const record = await db.rpc("venue_registration_for_event", { registration: registrationId });
@@ -61,6 +47,8 @@ export async function reconcileRegistration(registrationId: string, eventId: str
     expected_version: registration.version,
   });
   if (error) throw new Error("Could not record subscription.");
+  const provisioned = await db.rpc("provision_paid_venue", { registration: registration.id });
+  if (provisioned.error) throw new Error("Could not finish venue setup.");
   return true;
 }
 
