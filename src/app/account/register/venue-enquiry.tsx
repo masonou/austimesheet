@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { venuePlan } from "@/lib/venue-plan";
 import { venueTimezones, type OwnerVenue } from "@/lib/venue-registration";
 import { submitVenueEnquiry } from "./actions";
+import { useDifferentRegistrationAccount } from "./owner-actions";
 import styles from "./register.module.css";
 
 export function VenueEnquiry({ cancelled = false, email, draft }: { cancelled?: boolean; email: string; draft?: OwnerVenue }) {
@@ -65,9 +66,13 @@ export function VenueEnquiry({ cancelled = false, email, draft }: { cancelled?: 
             readOnly
             aria-invalid={state.field === "email"}
             aria-describedby={
-              state.field === "email" ? "enquiry-error" : undefined
+              state.field === "email" ? "registration-email-hint enquiry-error" : "registration-email-hint"
             }
           />
+          <p id="registration-email-hint" className={styles.paymentNote}>Your venue will belong to this verified account.</p>
+          <button type="submit" formAction={useDifferentRegistrationAccount} formNoValidate className={styles.accountSwitch} disabled={pending}>
+            Use a different account
+          </button>
         </div>
         <div><label htmlFor="venue-timezone">Venue timezone</label>
           <select id="venue-timezone" name="timezone" defaultValue={draft?.timezone ?? "Australia/Brisbane"} required

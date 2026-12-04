@@ -84,6 +84,20 @@
   gap: .7rem;
   margin-top: .35rem;
 }
+.form .accountSwitch {
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: .35rem 0;
+  margin-top: .15rem;
+  background: none;
+  border: 0;
+  color: #193e33;
+  font-size: .875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 .check {
   width: 3rem;
   height: 3rem;

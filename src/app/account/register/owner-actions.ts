@@ -13,6 +13,16 @@ import { ownerRegistrationAccount, sendOwnerVerification } from "@/lib/owner-reg
 import { validateResetPassword } from "@/lib/reset-password-validation";
 
 export type OwnerSignupState = { sent?: boolean; error?: string };
+
+export async function useDifferentRegistrationAccount() {
+  const requestHeaders = await headers();
+  const origin = requestOrigin(requestHeaders, "app");
+  if (!origin || requestHeaders.get("origin") !== origin.origin) throw new Error("Refresh this page before switching accounts.");
+  const { error } = await (await serverClient()).auth.signOut({ scope: "local" });
+  if (error) throw new Error("Could not switch accounts. Please try again.");
+  redirect("/account/register");
+}
+
 export async function requestOwnerVerification(_: OwnerSignupState, form: FormData): Promise<OwnerSignupState> {
   const requestHeaders = await headers();
   const origin = requestOrigin(requestHeaders, "app");

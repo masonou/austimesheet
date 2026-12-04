@@ -104,8 +104,12 @@ export async function verifyRegistration(page, fixture, base) {
   const existingVerification=await waitForEmail(2);
   await page.goto(existingVerification);
   await page.getByRole("heading",{name:"Register your venue."}).waitFor();
-  await page.goto(base+`/workspace/${fixture.org}/admin?view=account`);
-  await page.getByRole("main").getByRole("button",{name:"Sign out",exact:true}).click();
+  assert.equal(await page.getByLabel("Venue name").inputValue(),"");
+  await page.getByRole("button",{name:"Use a different account"}).click();
+  await page.getByLabel("Your email address").waitFor();
+  assert.equal(await page.getByLabel("Your email address").inputValue(),"");
+  assert.equal(fixture.stripeSessions().length,2);
+  await page.goto(base+"/workspace");
   await page.waitForURL("**/account/sign-in");
   await page.goto(base+"/preview/admin");
 }
