@@ -116,6 +116,23 @@ export function hours(ms: number) {
     .join(" ");
 }
 
+export function weeklyHours(sessions: Session[], week: Week, zone: string) {
+  const saturday = Temporal.PlainDate.from(week.key)
+    .add({ days: 5 })
+    .toZonedDateTime(zone)
+    .toInstant()
+    .toString();
+  const weekdays = { ...week, end: saturday };
+  const weekend = { ...week, start: saturday };
+  const weekdayHours = sessions.reduce((sum, session) => sum + elapsed(session, weekdays), 0);
+  const weekendHours = sessions.reduce((sum, session) => sum + elapsed(session, weekend), 0);
+  return {
+    total: weekdayHours + weekendHours,
+    weekday: weekdayHours,
+    weekend: weekendHours,
+  };
+}
+
 export function shiftField(instant: string, zone: string) {
   return Temporal.Instant.from(instant)
     .toZonedDateTimeISO(zone)

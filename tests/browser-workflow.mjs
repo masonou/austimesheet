@@ -275,8 +275,11 @@ try {
   assert.equal(await kiosk.getByRole("button", { name: "Exit Kiosk", exact: true }).count(), 0);
   await employee.reload();
   await employee.getByText("Open session", { exact: true }).waitFor();
-  const employeeSessions = employee.locator(".metric").filter({ hasText: "Work sessions" });
-  await employeeSessions.waitFor();
+  for (const label of ["Total hours", "Weekday hours", "Weekend hours"]) {
+    await employee.locator(".metric").filter({ hasText: label }).waitFor();
+  }
+  assert.equal(await employee.locator(".metric").filter({ hasText: "Work sessions" }).count(), 0);
+  assert.equal(await employee.locator(".metric").filter({ hasText: "Pending review" }).count(), 0);
   assert.equal(await employee.locator(".metric").filter({ hasText: "Working now" }).count(), 0);
   const openSessionPage = await tablet.newPage();
   const adminDashboard = base + "/workspace/" + fixture.org + "/admin";

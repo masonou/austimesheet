@@ -25,6 +25,7 @@ import {
   dayLabel,
   elapsed,
   hours,
+  weeklyHours,
   timeLabel,
   needsClockOut,
   finishDayLabel,
@@ -225,6 +226,7 @@ export function TimesheetBoard({
   const rows = selected
     ? sessions.filter((s) => s.employee_id === selected)
     : sessions;
+  const totals = weeklyHours(rows, week, zone);
   const names = new Map(staff.map((p) => [p.id, p.display_name]));
   const missing = rows.filter((s) => needsClockOut(s, asOf));
   const weekUrl = (date: string) =>
@@ -268,35 +270,36 @@ export function TimesheetBoard({
         <div className="metric primary">
           <span>
             <Clock3 />
-            Weekly hours
+            {admin ? "Weekly hours" : "Total hours"}
           </span>
           <strong>
-            {hours(rows.reduce((n, s) => n + elapsed(s, week), 0))}
+            {hours(totals.total)}
           </strong>
           {!admin && <small>Completed time this week</small>}
         </div>
         <div className="metric">
           <span>
             {admin ? <Users /> : <CalendarDays />}
-            {admin ? "Working now" : "Work sessions"}
+            {admin ? "Working now" : "Weekday hours"}
           </span>
           <strong>
-            {admin ? workingNow : rows.filter((s) => !s.voided_at).length}
+            {admin ? workingNow : hours(totals.weekday)}
           </strong>
-          {!admin && <small>Across the selected week</small>}
+          {!admin && <small>Monday to Friday</small>}
         </div>
         <div className="metric">
           <span>
-            <Hourglass />
-            Pending review
+            {admin ? <Hourglass /> : <CalendarRange />}
+            {admin ? "Pending review" : "Weekend hours"}
           </span>
           <strong>
             {
-              rows.filter((s) => !s.reviewed_at && s.ended_at && !s.voided_at)
-                .length
+              admin
+                ? rows.filter((s) => !s.reviewed_at && s.ended_at && !s.voided_at).length
+                : hours(totals.weekend)
             }
           </strong>
-          {!admin && <small>Awaiting administrator review</small>}
+          {!admin && <small>Saturday and Sunday</small>}
         </div>
       </div>
       {notice && (
