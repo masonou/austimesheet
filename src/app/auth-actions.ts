@@ -9,6 +9,7 @@ import { serviceClient } from "@/lib/supabase/service";
 import { sameOrigin } from "@/lib/kiosk/server";
 import { requestOrigin } from "@/lib/hosts";
 import { validAccountEmail } from "@/lib/account-settings";
+import { rememberSignup, forgetSignup, pendingSignup, pendingOwnerId } from "@/lib/pending-registration";
 import { passwordEmailConfig, sendPasswordResetEmail } from "@/lib/password-reset-email";
 
 export async function signIn(_: string, form: FormData) {
@@ -27,7 +28,18 @@ export async function signIn(_: string, form: FormData) {
     email: email.trim(),
     password,
   });
+  if (error?.code === "email_not_confirmed") {
+    const address = email.trim().toLowerCase();
+    const pending = await pendingSignup();
+    const userId = await pendingOwnerId(address);
+    if (!userId) return "Verify your email or open your staff invitation before signing in.";
+    if (!pending || pending.userId !== userId || pending.email !== address) {
+      await rememberSignup({ email: address, userId, sentAt: 0 }, requestOrigin(await headers(), "app")!);
+    }
+    redirect("/account/register");
+  }
   if (error) return "Sign-in failed. Check your details and try again.";
+  await forgetSignup();
   redirect(form.get("next") === "register" ? "/account/register" : "/workspace");
 }
 

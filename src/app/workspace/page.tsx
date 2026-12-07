@@ -5,7 +5,8 @@ import { signOut } from "@/app/auth-actions";
 import { getAccount } from "@/lib/workspace";
 
 export default async function Workplaces() {
-  const { memberships } = await getAccount();
+  const { memberships, venueSignup } = await getAccount();
+  if (!memberships.length && venueSignup) redirect("/account/register");
   const path = (m: (typeof memberships)[number]) =>
     "/workspace/" + m.organisations.id + "/" + m.role;
   if (memberships.length === 1) redirect(path(memberships[0]));

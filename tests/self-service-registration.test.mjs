@@ -73,3 +73,45 @@ test("self-service creates exactly one venue for a verified paid owner and gives
       await assert.rejects(roleQuery(db,role,null,"select * from timesheet_private.owner_verification_limits"),{code:"42501"});
   } finally {await db.close();}
 });
+
+test("owner checkout edits reuse the registration and customer, with no access before active payment", async () => {
+  const db = await testDatabase();
+  try {
+    for (const file of ["20261204000100_venue_billing.sql","20261204000200_self_service_registration.sql","20261207000100_onboarding_checkout.sql"])
+      await db.exec(await readFile(new URL("../supabase/migrations/"+file,import.meta.url),"utf8"));
+    const owner = randomUUID(), proof = "c".repeat(64), source = "e".repeat(64);
+    const address = "draft@example.test";
+    await db.query("insert into auth.users(id,email,encrypted_password,raw_app_meta_data) values($1,$2,'hash',$3)",[owner,address,{venue_signup:true}]);
+    const service = (sql,args) => roleQuery(db,"service_role",null,sql,args);
+    const pendingId = () => service("select public.pending_owner_id($1) as id",[address]);
+    const begin = async (name,plan,lease) => (await service("select public.begin_onboarding_checkout($1,$2,$3,$4,$5,$6,'Australia/Adelaide') as r",
+      [owner,name,source,proof,plan,lease]))[0].r;
+    const lease = randomUUID();
+    assert.equal((await pendingId())[0].id,owner);
+    const recover = () => service("select public.reserve_forgot_password_email($1,$2) as id",[address,source]);
+    assert.equal((await recover())[0].id, owner);
+    assert.equal((await recover())[0].id, null);
+    await assert.rejects(begin("Café","monthly",lease),{code:"42501"});
+    for (const role of ["anon","authenticated"]) {
+      await assert.rejects(roleQuery(db,role,owner,"select public.pending_owner_id($1)",[address]),{code:"42501"});
+      await assert.rejects(roleQuery(db,role,owner,"select public.begin_onboarding_checkout($1,'Café',$2,$3,'monthly',$4,'Australia/Brisbane')",[owner,source,proof,lease]),{code:"42501"});
+      await assert.rejects(roleQuery(db,role,owner,"select public.save_onboarding_customer($1,$2,'cus_test')",[owner,lease]),{code:"42501"});
+    }
+    await db.query("update auth.users set email_confirmed_at=now() where id=$1",[owner]);
+    assert.equal((await pendingId())[0].id,null);
+    await assert.rejects(begin("Café","free",lease));
+    const first = await begin("Café","monthly",lease);
+    assert.equal((await begin("Changed name","annual",randomUUID())).error,"busy");
+    await assert.rejects(service("select public.save_onboarding_customer($1,$2,'cus_unrelated')",[first.id,randomUUID()]));
+    await service("select public.save_onboarding_customer($1,$2,'cus_owner')",[first.id,lease]);
+    await service("select public.finish_venue_checkout($1,$2,$3,'cs_test_draft')",[first.id,proof,lease]);
+    const next = await begin("Changed name","annual",randomUUID());
+    assert.equal(next.id,first.id);
+    assert.equal(next.customer,"cus_owner");
+    assert.equal(next.checkout_id,"cs_test_draft");
+    assert.equal(next.plan,"monthly"); // Only rotation can replace the previous Checkout.
+    await service("select public.record_venue_subscription($1,'cs_test_draft','cus_owner','sub_test','monthly','incomplete','2027-01-04',false,'evt_incomplete',now(),0)",[first.id]);
+    assert.equal((await service("select public.provision_paid_venue($1) as id",[first.id]))[0].id,null);
+    assert.deepEqual(await roleQuery(db,"authenticated",owner,"select * from organisation_memberships"),[]);
+  } finally { await db.close(); }
+});

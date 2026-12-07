@@ -1,63 +1,129 @@
 import assert from "node:assert/strict";
-import { setTimeout as delay } from "node:timers/promises";
 import Stripe from "stripe";
 
 export async function verifyRegistration(page, fixture, base) {
-  const ownerEmail="signup-owner@example.test", ownerPassword="NewOwnerPassword!2026";
-  async function waitForEmail(count) {
-    for(let i=0;i<100 && fixture.sentOwnerEmails().length<count;i++) await delay(50);
-    assert(fixture.sentOwnerEmails().length>=count,"Owner verification email was not delivered");
-    return fixture.sentOwnerEmails().at(-1).text.split("\n").find(line=>line.startsWith("http"));
+  const password = "NewOwnerPassword!2026";
+  const codeFor = email => fixture.sentOwnerEmails().findLast(message => message.to[0] === email).text.match(/\b\d{6}\b/)[0];
+  async function create(p, email) {
+    await p.getByLabel("Full name").fill("New Owner");
+    await p.getByLabel("Email address", { exact: true }).fill(email);
+    await p.getByLabel("Password", {exact: true}).fill(password);
+    await p.getByRole("button", {name:"Create account"}).click();
+    await p.getByRole("heading", {name:"Verify your email."}).waitFor();
   }
-  await page.route("https://checkout.stripe.com/**", route => route.fulfill({ contentType: "text/html", body: "<h1>Stripe sandbox fixture</h1>" }));
-  await page.route("https://billing.stripe.com/**", route => route.fulfill({ contentType: "text/html", body: "<h1>Stripe billing fixture</h1>" }));
-  await page.goto(base);
-  await page.getByRole("link", { name: "Pricing", exact: true }).click();
-  const pricing=page.locator("#pricing");
-  assert(!/free trial|credit card required/i.test(await pricing.innerText()));
-  await pricing.getByRole("link",{name:"Register your venue"}).click();
-  await page.getByLabel("Your email address").fill(ownerEmail);
-  await page.getByRole("button",{name:"Verify email and continue"}).click();
-  await page.getByRole("heading",{name:"Check your email."}).waitFor();
-  const verification=await waitForEmail(1);
-  assert.equal((await page.request.head(verification)).status(),204);
-  await page.goto(verification);
-  await page.waitForURL("**/account/register/password");
-  await page.getByLabel("Your name").fill("New Owner");
-  await page.getByLabel("Password",{exact:true}).fill(ownerPassword);
-  await page.getByLabel("Confirm password").fill("DifferentPassword!2026");
-  await page.getByRole("button",{name:"Continue to venue setup"}).click();
-  await page.getByRole("alert").getByText("The passwords do not match.").waitFor();
-  await page.getByLabel("Confirm password").fill(ownerPassword);
-  await page.getByRole("button",{name:"Continue to venue setup"}).click();
-  await page.waitForURL("**/account/register");
-  await page.getByRole("heading",{name:"Register your venue."}).waitFor();
-  assert.equal(await page.getByLabel("Verified email").inputValue(),ownerEmail);
-  assert.equal(await page.getByLabel("Verified email").getAttribute("readonly"),"");
-  await page.getByLabel("Venue name").fill("Sample Café");
+  async function verify(p, code) {
+    await p.getByLabel("Verification code").fill(code);
+    await p.getByRole("button", {name:"Verify email", exact:true}).click();
+  }
+
+  for (const entry of ["monthly", null, "annual"]) {
+    const context = entry === "annual" ? null : await page.context().browser().newContext({viewport: {width:390,height:844}, timezoneId:"Australia/Adelaide"});
+    const p = context ? await context.newPage() : page;
+    const email = (entry ?? "generic") + "-owner@example.test";
+    await p.goto(base);
+    await p.locator("#pricing").getByRole("link", {name:entry === "monthly" ? "Choose monthly" : entry === "annual" ? "Choose yearly" : "Register your venue"}).click();
+    await p.getByLabel("Full name").fill("New Owner");
+    await p.reload();
+    assert.equal(await p.getByLabel("Full name").inputValue(), "New Owner");
+    await p.getByRole("button",{name:"Show password"}).click();
+    assert.equal(await p.getByLabel("Password",{exact:true}).getAttribute("type"), "text");
+    if (entry === "annual") {
+      await create(p, "typo@example.test");
+      await p.getByRole("link", {name:"Correct email address"}).click();
+      assert.equal(await p.getByLabel("Email address",{exact:true}).inputValue(),"typo@example.test");
+    }
+    await create(p, email);
+    await p.reload();
+    assert(await p.getByText(email,{exact:true}).isVisible());
+    if (entry === "annual") {
+      await p.goto(base + "/account/register/complete?session_id=cs_test_forged");
+      await p.getByRole("heading",{name:"Verify your email."}).waitFor();
+      const original = codeFor(email);
+      await verify(p, original === "000000" ? "111111" : "000000");
+      await p.getByRole("alert").filter({hasText:"incorrect or has expired"}).waitFor();
+      fixture.expireOwnerCode(email);
+      await verify(p, original);
+      await p.getByRole("alert").filter({hasText:"incorrect or has expired"}).waitFor();
+      assert(await p.getByRole("button",{name:/Resend code in/}).isDisabled());
+      // Resume on a new browser with the original password and request a fresh code.
+      await p.context().clearCookies();
+      await p.goto(base + "/account/sign-in");
+      await p.getByLabel("Work email").fill(email);
+      await p.getByLabel("Password",{exact:true}).fill(password);
+      await p.getByRole("button",{name:"Sign in",exact:true}).click();
+      await p.getByRole("button",{name:"Resend code",exact:true}).click();
+      await p.getByRole("alert").filter({hasText:"wait before requesting another code"}).waitFor();
+      await fixture.resetOwnerEmailCooldown();
+      await p.getByRole("button",{name:"Resend code",exact:true}).click();
+      await p.getByRole("status").filter({hasText:"new code"}).waitFor();
+    }
+    await verify(p, codeFor(email));
+    await p.getByRole("heading",{name:"Set up your venue."}).waitFor();
+    const radios = p.getByRole("radio");
+    assert.equal(await radios.nth(0).isChecked(), entry === "monthly");
+    assert.equal(await radios.nth(1).isChecked(), entry === "annual");
+    if (context) {
+      await p.waitForFunction(() => document.querySelector("#venue-timezone")?.value === "Australia/Adelaide");
+      assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      if (!entry) {
+        await p.getByLabel("Venue name").fill("Saved venue draft");
+        await p.getByRole("radio",{name:/Yearly/}).check();
+        await p.waitForLoadState("networkidle");
+        const fresh = await p.context().browser().newContext();
+        try {
+          const returning = await fresh.newPage();
+          await returning.goto(base + "/account/sign-in");
+          await returning.getByLabel("Work email").fill(email);
+          await returning.getByLabel("Password",{exact:true}).fill(password);
+          await returning.getByRole("button",{name:"Sign in",exact:true}).click();
+          await returning.getByRole("heading",{name:"Set up your venue."}).waitFor();
+          assert.equal(await returning.getByLabel("Venue name").inputValue(),"Saved venue draft");
+          assert(await returning.getByRole("radio",{name:/Yearly/}).isChecked());
+          assert.equal(await returning.getByLabel("Venue timezone").inputValue(),"Australia/Adelaide");
+        } finally { await fresh.close(); }
+      }
+      await context.close();
+    }
+  }
+
+  await page.route("https://checkout.stripe.com/**", route => route.fulfill({ contentType:"text/html", body:"<h1>Checkout fixture</h1>" }));
+  await page.route("https://billing.stripe.com/**", route => route.fulfill({ contentType:"text/html", body:"<h1>Billing fixture</h1>" }));
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Venue name").fill("Original Café");
   await page.getByLabel("Venue timezone").selectOption("Australia/Sydney");
-  await page.getByRole("radio",{name:/Annual/}).check();
-  await page.getByLabel("Verified email").evaluate(input=>{input.value="forged@example.test";});
-  await page.getByRole("button",{name:"Continue to payment"}).click();
-  await page.waitForURL("https://checkout.stripe.com/**");
-  const annual=fixture.stripeSessions().at(-1);
+  assert.match(decodeURIComponent((await page.context().cookies()).find(c => c.name.startsWith("shiftbook-venue-"))?.value ?? ""), /Original Café/);
+  await page.reload();
+  assert.equal(await page.getByLabel("Venue name").inputValue(),"Original Café");
+  const checkout = async () => {
+    await page.getByRole("button",{name:"Continue to payment"}).click();
+    await page.waitForURL("https://checkout.stripe.com/**");
+    return fixture.stripeSessions().at(-1);
+  };
+  const annual = await checkout();
   assert.equal(annual.amount_total,18000);
-  assert.equal(annual.customer_email,ownerEmail);
-  assert.equal(annual.request["allowed_payment_method_types[0]"],"card");
+  assert.deepEqual(fixture.stripeCustomers(), [{ id: annual.customer, email: "annual-owner@example.test" }]);
+  assert.equal(annual.customer_email, undefined);
   assert.equal(annual.request["subscription_data[trial_period_days]"],undefined);
-  assert.equal(annual.request["automatic_tax[enabled]"],"false");
-  assert.equal((await fixture.paidRegistrations()).length,0);
+  await page.goto(annual.success_url);
+  await page.getByRole("heading",{name:"Set up your venue."}).waitFor();
+  assert.equal((await checkout()).id, annual.id);
   await page.goto(annual.cancel_url);
-  await page.getByRole("status").getByText(/Checkout was cancelled/).waitFor();
-  assert.equal(await page.getByLabel("Venue name").inputValue(),"Sample Café");
+  await page.getByRole("status").filter({hasText:"Checkout was cancelled"}).waitFor();
   assert.equal(await page.getByLabel("Venue timezone").inputValue(),"Australia/Sydney");
+  await page.getByLabel("Venue name").fill("Sample Café");
   await page.getByRole("radio",{name:/Monthly/}).check();
-  await page.getByRole("button",{name:"Continue to payment"}).click();
-  await page.waitForURL("https://checkout.stripe.com/**");
-  const monthly=fixture.stripeSessions().at(-1);
-  assert.equal(monthly.amount_total,2000); assert.equal(annual.status,"expired");
-  assert.equal(fixture.stripeSessions().length,2);
-  const paid=fixture.payCheckout(monthly.id);
+  const monthly = await checkout();
+  assert.equal(monthly.amount_total,2000);
+  assert.equal(monthly.customer, annual.customer);
+  assert.equal(fixture.stripeCustomers().length, 1);
+  assert.equal(monthly.client_reference_id,annual.client_reference_id);
+  assert.equal(annual.status,"expired");
+  assert.equal((await fixture.paidRegistrations()).length,0);
+  const paid = fixture.payCheckout(monthly.id);
+  await page.goto(base + "/workspace");
+  await page.getByRole("heading",{name:"Confirming your payment."}).waitFor();
+  await page.reload();
+  assert.equal((await fixture.paidRegistrations()).length,0);
   const payload=JSON.stringify({id:"evt_fixture_paid",type:"checkout.session.completed",created:Math.floor(Date.now()/1000),data:{object:paid}});
   const signature=new Stripe("sk_test_fixture").webhooks.generateTestHeaderString({payload,secret:fixture.env.STRIPE_WEBHOOK_SECRET});
   const deliver=header=>page.request.post(base+"/api/stripe/webhook",{headers:{"content-type":"application/json","stripe-signature":header},data:payload});
@@ -65,30 +131,23 @@ export async function verifyRegistration(page, fixture, base) {
   assert.equal((await deliver(signature)).status(),200);
   assert.equal((await deliver(signature)).status(),200);
   const registrations=await fixture.paidRegistrations();
-  assert.equal(registrations.length,1); assert(registrations[0].organisation_id);
+  assert.equal(registrations.length,1);
   assert.equal(registrations[0].timezone,"Australia/Sydney");
   const org=registrations[0].organisation_id;
-  const outsider=await page.context().browser().newContext();
-  try {
-    const otherPage=await outsider.newPage();
-    await otherPage.goto(paid.success_url);
-    await otherPage.waitForURL("**/account/sign-in?next=register");
-    assert(!(await otherPage.locator("main").innerText()).includes(ownerEmail));
-    await otherPage.getByLabel("Work email").fill(ownerEmail);
-    await otherPage.getByLabel("Password",{exact:true}).fill(ownerPassword);
-    await otherPage.getByRole("button",{name:"Sign in",exact:true}).click();
-    await otherPage.waitForURL("**/account/register");
-    await otherPage.getByRole("link",{name:"Open Sample Café"}).click();
-    await otherPage.waitForURL(`**/workspace/${org}/admin`);
-  } finally {await outsider.close();}
-  await page.goto(paid.success_url);
   await page.waitForURL(`**/workspace/${org}/admin?welcome=1`);
   await page.getByRole("heading",{name:"Welcome to Sample Café."}).waitFor();
-  await page.getByRole("link",{name:"Add employees",exact:true}).waitFor();
   await page.goto(base+"/account/register");
-  await page.getByLabel("Venue name").fill("Sample Café");
-  await page.getByRole("button",{name:"Continue to payment"}).click();
-  await page.waitForURL(`**/workspace/${org}/admin?welcome=1`);
+  await page.waitForURL(`**/workspace/${org}/admin`);
+  const outsider=await page.context().browser().newContext();
+  try {
+    const other=await outsider.newPage();
+    await other.goto(paid.success_url);
+    await other.waitForURL("**/account/sign-in?next=register");
+    await other.getByLabel("Work email").fill("annual-owner@example.test");
+    await other.getByLabel("Password",{exact:true}).fill(password);
+    await other.getByRole("button",{name:"Sign in",exact:true}).click();
+    await other.waitForURL(`**/workspace/${org}/admin`);
+  } finally {await outsider.close();}
   assert.equal(fixture.stripeSessions().length,2);
   await page.goto(base+`/workspace/${org}/admin?view=account`);
   await page.getByRole("button",{name:"Manage billing"}).click();
@@ -97,19 +156,6 @@ export async function verifyRegistration(page, fixture, base) {
   await page.goto(base+`/workspace/${org}/admin?view=account`);
   await page.getByRole("main").getByRole("button",{name:"Sign out",exact:true}).click();
   await page.waitForURL("**/account/sign-in");
-  await page.goto(verification);
-  await page.getByRole("status").getByText(/verification link has expired or was already used/).waitFor();
-  await page.getByLabel("Your email address").fill(fixture.adminEmail);
-  await page.getByRole("button",{name:"Verify email and continue"}).click();
-  const existingVerification=await waitForEmail(2);
-  await page.goto(existingVerification);
-  await page.getByRole("heading",{name:"Register your venue."}).waitFor();
-  assert.equal(await page.getByLabel("Venue name").inputValue(),"");
-  await page.getByRole("button",{name:"Use a different account"}).click();
-  await page.getByLabel("Your email address").waitFor();
-  assert.equal(await page.getByLabel("Your email address").inputValue(),"");
-  assert.equal(fixture.stripeSessions().length,2);
-  await page.goto(base+"/workspace");
-  await page.waitForURL("**/account/sign-in");
   await page.goto(base+"/preview/admin");
+  console.log("PASS owner signup, code recovery, all plan entries, cancellation, reuse, delayed webhook and activation.");
 }

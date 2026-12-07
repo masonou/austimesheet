@@ -1,33 +1,71 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState } from "react";
-import { requestOwnerVerification, setOwnerPassword } from "./owner-actions";
+import { useActionState, useEffect, useState } from "react";
+import { createOwner, verifyOwnerCode, resendOwnerCode, setOwnerPassword } from "./owner-actions";
+import type { BillingPlan } from "@/lib/billing";
+import { entryCookie, saveDraft } from "@/lib/registration-draft";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import styles from "./register.module.css";
 
-export function OwnerEmailForm({ expired = false }: { expired?: boolean }) {
-  const [state, submit, pending] = useActionState(requestOwnerVerification, {});
-  const [email, setEmail] = useState("");
-  const confirmation = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { if (state.sent) confirmation.current?.focus(); }, [state.sent]);
+export function AccountForm({ initialPlan, initialEmail = "", initialName = "" }: {
+  initialPlan?: BillingPlan; initialEmail?: string; initialName?: string;
+}) {
+  const [state, submit, pending] = useActionState(createOwner, {});
+  const [email, setEmail] = useState(initialEmail), [name, setName] = useState(initialName);
+  const [password, setPassword] = useState(""), [visible, setVisible] = useState(false);
+  const plan = initialPlan;
+  useEffect(() => { saveDraft(entryCookie, { plan, email, name }); }, [plan, email, name]);
   return <section className={styles.card}>
-    <p className={styles.stepLabel}>Your account</p>
-    <h1 ref={confirmation} tabIndex={state.sent ? -1 : undefined}>{state.sent ? "Check your email." : "Let’s set up your venue."}</h1>
-    <p className={styles.intro}>{state.sent
-      ? "If this address can receive a verification email, you’ll receive a secure link to continue. Open it to verify your email, then choose your venue and billing option."
-      : "Start with your email. Once verified, you’ll create your account, choose a billing option and set up your venue."}</p>
-    {expired && <p className={styles.notice} role="status">That verification link has expired or was already used. Request a new one below.</p>}
+    <h1>Create your account.</h1>
+    <p className={styles.intro}>Use the email you’ll use to manage your venue.</p>
     <form action={submit} className={styles.form}>
-      <div><label htmlFor="owner-email">Your email address</label>
-        <Input id="owner-email" name="email" type="email" autoComplete="email" autoCapitalize="none" required maxLength={254} readOnly={pending}
-          value={email} onChange={event => setEmail(event.target.value)} />
-      </div>
+      <input type="hidden" name="plan" value={plan ?? ""} />
+      <div><label htmlFor="owner-name">Full name</label><Input id="owner-name" name="name" autoComplete="name" required maxLength={120}
+        value={name} onChange={e => setName(e.target.value)} /></div>
+      <div><label htmlFor="owner-email">Email address</label><Input id="owner-email" name="email" type="email" autoComplete="email" autoCapitalize="none" required maxLength={254}
+        value={email} onChange={e => setEmail(e.target.value)} /></div>
+      <div><label htmlFor="owner-password">Password</label><div className={styles.password}>
+        <Input id="owner-password" name="password" type={visible ? "text" : "password"} autoComplete="new-password" required minLength={8}
+          aria-describedby="password-hint" value={password} onChange={e => setPassword(e.target.value)} />
+        <button type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(!visible)}>{visible ? "Hide" : "Show"}</button>
+      </div><p className={styles.paymentNote} id="password-hint">At least 8 characters, up to 72 bytes.</p></div>
       {state.error && <p className="error" role="alert">{state.error}</p>}
-      <Button disabled={pending}>{pending ? "Sending…" : state.sent ? "Send another verification email" : "Verify email and continue"}</Button>
+      <Button disabled={pending}>{pending ? "Creating account…" : "Create account"}</Button>
     </form>
-    <p className={styles.paymentNote}>Already have an account? <Link href="/account/sign-in?next=register">Sign in to register a venue</Link>.</p>
+    <p className={styles.paymentNote}>Already have an account? <Link href="/account/sign-in?next=register">Log in</Link></p>
+  </section>;
+}
+
+export function VerificationForm({ email, sentAt, deliveryError }: { email: string; sentAt: number; deliveryError: boolean }) {
+  const [state, submit, verifying] = useActionState(verifyOwnerCode, {});
+  const [resend, send, sending] = useActionState(resendOwnerCode, {});
+  const [code, setCode] = useState("");
+  const [seconds, setSeconds] = useState(sentAt ? 60 : 0);
+  useEffect(() => {
+    const tick = () => setSeconds(Math.max(0, Math.ceil((sentAt + 60000 - Date.now()) / 1000)));
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [sentAt]);
+  return <section className={styles.card}>
+    <h1>Verify your email.</h1>
+    <p className={styles.intro}>Enter the six-digit code for <strong>{email}</strong>.</p>
+    {deliveryError && !resend.message && <p className="error" role="alert">We couldn’t deliver your code. Request another code or correct your email below.</p>}
+    <form action={submit} className={styles.form}>
+      <div><label htmlFor="owner-code">Verification code</label>
+        <Input className={styles.code} id="owner-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code"
+          pattern="[0-9]{6}" required value={code} placeholder="000000" onChange={e => setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))} /></div>
+      {state.error && <p className="error" role="alert">{state.error}</p>}
+      <Button disabled={verifying || sending}>{verifying ? "Verifying…" : "Verify email"}</Button>
+    </form>
+    <div className={styles.verificationActions}><form action={send}>
+      <button disabled={sending || verifying || seconds > 0} className={styles.textButton}>{sending ? "Sending…" : seconds ? `Resend code in ${seconds}s` : "Resend code"}</button>
+    </form><Link href="/account/register?edit=email">Correct email address</Link></div>
+    {resend.error && <p className="error" role="alert">{resend.error}</p>}
+    {resend.message && <p role="status">{resend.message}</p>}
+    <p className={styles.paymentNote}>Already registered? <Link href="/account/sign-in?next=register">Log in</Link> or <Link href="/account/forgot-password">reset your password</Link>.</p>
   </section>;
 }
 

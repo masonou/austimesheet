@@ -41,7 +41,6 @@
   overflow-wrap: anywhere;
 }
 .stepLabel { color: #537155; font-size: .875rem; font-weight: 600; margin-bottom: .75rem; }
-.venueReady { display: block; padding: .9rem 1rem; margin-bottom: 1rem; background: #ecf1e4; border: 1px solid #cbd4bf; border-radius: .6rem; color: #193e33; font-weight: 600; }
 .form select { width: 100%; min-height: 44px; border: 1px solid #cbd4bf; border-radius: .5rem; padding: .65rem 2.5rem .65rem .75rem; background-color: #fffefa; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23193e33' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .75rem center; font-size: 1rem; }
 .form select:focus-visible { outline: 2px solid #537155; outline-offset: 2px; }
 .form {
@@ -59,23 +58,13 @@
 .paymentNote { color: #47594e; font-size: .875rem; line-height: 1.5; }
 .card > .paymentNote { margin-top: 1rem; }
 .notice { padding: .85rem; margin-bottom: 1rem; border-radius: .5rem; background: #ecf1e4; color: #2a4839; line-height: 1.5; }
-.price {
-  display: grid;
-  gap: .15rem;
-  padding: .85rem 1.1rem;
-  margin: -.45rem 0 1.7rem;
-  border-radius: .6rem;
-  background: #ecf1e4;
-  color: #2a4839;
-  font-size: .95rem;
-}
 .form label {
   display: block;
   margin-bottom: .4rem;
   font-weight: 600;
   font-size: .94rem;
 }
-.form button, .check {
+.form button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -84,25 +73,20 @@
   gap: .7rem;
   margin-top: .35rem;
 }
-.form .accountSwitch {
-  justify-content: flex-start;
-  min-height: 44px;
-  padding: .35rem 0;
-  margin-top: .15rem;
-  background: none;
-  border: 0;
-  color: #193e33;
-  font-size: .875rem;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.check {
-  width: 3rem;
-  height: 3rem;
-  margin-bottom: 1.4rem;
-  border-radius: 50%;
-  color: #244e36;
-  background: #dce8b9;
-}
+.progress { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; margin: 0 0 1.5rem; padding: 0; }
+.progress li { position: relative; display: grid; justify-items: center; gap: .4rem; color: #58625b; font-size: .8rem; }
+.progress li > span:first-child { display: grid; place-items: center; position: relative; z-index: 1; width: 1.7rem; height: 1.7rem; border: 1px solid #aebbae; border-radius: 50%; background: #f6f6ef; }
+.progress li + li::before { content: ""; position: absolute; width: calc(100% - 1.7rem); height: 1px; background: #bdc8ba; left: calc(-50% + .85rem); top: .85rem; }
+.progress [aria-current], .progress [data-complete=true] { color: #193e33; font-weight: 600; }
+.progress [aria-current] > span:first-child { background: #193e33; color: white; }
+.progress [data-complete=true] > span:first-child { background: #dce8ce; }
+.password { position: relative; }
+.password input { padding-right: 4.25rem; }
+.password button { position: absolute; inset: 0 .4rem 0 auto; margin: 0; padding: .5rem; color: #193e33; font-weight: 600; }
+.form .code { font-family: ui-monospace, monospace; font-size: 1.6rem; letter-spacing: .45em; }
+.code::placeholder { color: #818a80; }
+.verificationActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.textButton, .verificationActions a, .paymentNote a { color: #193e33; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.textButton, .verificationActions a { display: inline-flex; align-items: center; min-height: 44px; font-size: .9rem; }
+.textButton:disabled { color: #626e64; text-decoration: none; }
+.saving { display: inline-block; margin-left: .6rem; padding: .12rem .45rem; border-radius: .3rem; background: #dce8ce; color: #254532; font-size: .75rem; }

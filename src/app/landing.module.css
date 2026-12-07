@@ -397,3 +397,5 @@
   .accountNav { gap: 0.65rem; }
   .navButton svg { display: none; }
 }
+
+.planLink { display: inline-flex; align-items: center; min-height: 44px; color: var(--leaf); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }

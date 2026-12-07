@@ -27,7 +27,7 @@ export const getAccount = cache(async () => {
     throw new Error(
       "Could not load workspace memberships. Check the migration and connection.",
     );
-  return { memberships: memberships.data, client, userId: data.claims.sub };
+  return { memberships: memberships.data, client, userId: data.claims.sub, venueSignup: data.claims.app_metadata?.venue_signup === true };
 });
 
 export async function requireWorkspace(org: string, role: string) {

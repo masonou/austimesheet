@@ -1,8 +1,10 @@
 "use server";
 
-import { createHmac } from "node:crypto";
-import { headers } from "next/headers";
-import { after } from "next/server";
+import { createHmac, randomUUID } from "node:crypto";
+import { cookies, headers } from "next/headers";
+import { pendingOwnerId, pendingSignup, rememberSignup, forgetSignup } from "@/lib/pending-registration";
+import { entryCookie } from "@/lib/registration-draft";
+import { isBillingPlan } from "@/lib/billing";
 import { redirect } from "next/navigation";
 import { isAuthWeakPasswordError } from "@supabase/supabase-js";
 import { requestOrigin } from "@/lib/hosts";
@@ -12,7 +14,7 @@ import { validAccountEmail, validAccountName } from "@/lib/account-settings";
 import { ownerRegistrationAccount, sendOwnerVerification } from "@/lib/owner-registration";
 import { validateResetPassword } from "@/lib/reset-password-validation";
 
-export type OwnerSignupState = { sent?: boolean; error?: string };
+export type OwnerSignupState = { error?: string; message?: string };
 
 export async function useDifferentRegistrationAccount() {
   const requestHeaders = await headers();
@@ -20,29 +22,95 @@ export async function useDifferentRegistrationAccount() {
   if (!origin || requestHeaders.get("origin") !== origin.origin) throw new Error("Refresh this page before switching accounts.");
   const { error } = await (await serverClient()).auth.signOut({ scope: "local" });
   if (error) throw new Error("Could not switch accounts. Please try again.");
+  await forgetSignup();
+  (await cookies()).delete({ name: entryCookie, path: "/account/register" });
   redirect("/account/register");
 }
 
-export async function requestOwnerVerification(_: OwnerSignupState, form: FormData): Promise<OwnerSignupState> {
-  const requestHeaders = await headers();
-  const origin = requestOrigin(requestHeaders, "app");
-  if (!origin || requestHeaders.get("origin") !== origin.origin) return { error: "Refresh this page and try again." };
-  const value = form.get("email");
-  const email = typeof value === "string" ? value.trim().toLowerCase() : "";
+async function registrationOrigin() {
+  const h = await headers();
+  const origin = requestOrigin(h, "app");
+  return h.get("origin") === origin?.origin ? origin : null;
+}
+
+async function reserveCode(email: string) {
+  const h = await headers();
+  const source = process.env.VERCEL === "1" ? h.get("x-vercel-forwarded-for") : null;
+  const digest = createHmac("sha256", process.env.SUPABASE_SECRET_KEY!)
+    .update("owner-verification:" + (source || "shared")).digest("hex");
+  const { data, error } = await serviceClient().rpc("reserve_owner_verification", { address: email, source_key: digest }).retry(false);
+  if (error) throw new Error("Could not reserve verification.");
+  return !!data;
+}
+
+export async function createOwner(_: OwnerSignupState, form: FormData): Promise<OwnerSignupState> {
+  const origin = await registrationOrigin();
+  if (!origin) return { error: "Refresh this page and try again." };
+  const name = form.get("name"), password = form.get("password");
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const plan = form.get("plan");
+  if (!validAccountName(name)) return { error: "Enter your full name, up to 120 characters." };
   if (!validAccountEmail(email)) return { error: "Enter a valid email address." };
-  // Use the same response for new and existing accounts. No membership is
-  // created by sending a link, and delivery timing does not reveal account state.
-  after(async () => {
-    try {
-      const source = process.env.VERCEL === "1" ? requestHeaders.get("x-vercel-forwarded-for") : null;
-      const digest = createHmac("sha256", process.env.SUPABASE_SECRET_KEY!)
-        .update("owner-verification:" + (source || "shared")).digest("hex");
-      const reservation = await serviceClient().rpc("reserve_owner_verification", { address: email, source_key: digest }).retry(false);
-      if (reservation.error) throw new Error("Could not reserve verification.");
-      if (reservation.data && !(await sendOwnerVerification(email, origin))) console.warn("Could not deliver owner verification email.");
-    } catch { console.warn("Could not process owner verification request."); }
-  });
-  return { sent: true };
+  if (typeof password !== "string" || password.length < 8) return { error: "Use at least 8 characters for your password." };
+  const validation = validateResetPassword(password, password);
+  if (validation) return { error: validation.message };
+  if (await ownerRegistrationAccount()) redirect("/account/register");
+  let delivered = true, signedIn = false, remembered = false;
+  try {
+    if (!await reserveCode(email)) return { error: "Please wait before requesting another code, or log in to resume registration." };
+    const { data, error } = await serviceClient().auth.admin.createUser({
+      email, password, email_confirm: false, user_metadata: {
+        full_name: name.trim(), registration_plan: isBillingPlan(plan) ? plan : null,
+      }, app_metadata: { venue_signup: true },
+    });
+    if (error && error.code !== "email_exists" && error.code !== "user_already_exists") {
+      return { error: isAuthWeakPasswordError(error) || error.code === "weak_password"
+        ? "Choose a stronger password and try again." : "We couldn’t create your account. Try again shortly." };
+    }
+    // Only the original signup or a successful password check can request a
+    // signup code. Never confirm a password chosen by another registrant.
+    let userId = data.user?.id;
+    if (error) {
+      const check = await (await serverClient()).auth.signInWithPassword({ email, password });
+      if (check.error?.code === "email_not_confirmed") userId = await pendingOwnerId(email) ?? undefined;
+      signedIn = !!check.data.session;
+    }
+    if (!signedIn) {
+      await rememberSignup({ email, name: name.trim(), plan: isBillingPlan(plan) ? plan : undefined, sentAt: Date.now(), userId: userId ?? randomUUID() }, origin);
+      remembered = true;
+    }
+    if (userId) delivered = await sendOwnerVerification(email, userId);
+  } catch { delivered = false; }
+  if (signedIn) await forgetSignup();
+  if (!delivered && !remembered) return { error: "Registration is temporarily unavailable. Please try again." };
+  redirect("/account/register" + (delivered ? "" : "?notice=delivery-error"));
+}
+
+export async function verifyOwnerCode(_: OwnerSignupState, form: FormData): Promise<OwnerSignupState> {
+  const origin = await registrationOrigin();
+  const pending = await pendingSignup();
+  if (!origin || !pending) return { error: "Reopen registration to continue." };
+  const code = String(form.get("code") ?? "").trim();
+  if (!/^\d{6}$/.test(code)) return { error: "Enter the six digits from your email." };
+  const invalid = "That code is incorrect or has expired. Check the latest email or request a new code.";
+  if (await pendingOwnerId(pending.email) !== pending.userId) return { error: invalid };
+  const { error, data } = await (await serverClient()).auth.verifyOtp({ email: pending.email, token: code, type: "signup" });
+  if (error || !data.session) return { error: error?.status === 429 ? "Too many attempts. Wait a moment before trying again."
+    : invalid };
+  await forgetSignup();
+  (await cookies()).delete({ name: entryCookie, path: "/account/register" });
+  redirect("/account/register");
+}
+
+export async function resendOwnerCode(): Promise<OwnerSignupState> {
+  const origin = await registrationOrigin(), pending = await pendingSignup();
+  if (!origin || !pending) return { error: "Reopen registration to continue." };
+  try {
+    if (!await reserveCode(pending.email)) return { error: "Please wait before requesting another code." };
+    await rememberSignup({ ...pending, sentAt: Date.now() }, origin);
+    if (await pendingOwnerId(pending.email) === pending.userId && !await sendOwnerVerification(pending.email, pending.userId)) throw new Error();
+    return { message: "Check your inbox for your new code." };
+  } catch { return { error: "We couldn’t send the code. Please try again after the cooldown." }; }
 }
 
 export async function setOwnerPassword(_: { error?: string }, form: FormData): Promise<{ error?: string }> {

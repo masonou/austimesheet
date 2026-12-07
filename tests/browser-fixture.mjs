@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { randomBytes, randomUUID, createHmac, createHash } from "node:crypto";
+import { randomBytes, randomUUID, createHmac, createHash, randomInt } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { testDatabase, workplace, roleQuery } from "./kiosk-db.mjs";
 
@@ -10,6 +10,7 @@ export async function browserFixture() {
     f = await workplace(db);
   await db.exec(await readFile(new URL("../supabase/migrations/20261204000100_venue_billing.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../supabase/migrations/20261204000200_self_service_registration.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../supabase/migrations/20261207000100_onboarding_checkout.sql", import.meta.url), "utf8"));
   const harbour = (
     await db.query(
       "insert into organisations(name) values ('Harbour Pub') returning id",
@@ -33,6 +34,7 @@ export async function browserFixture() {
     pepper = random(),
     password = random();
   const accounts = new Map();
+  const appMetadata = new Map();
   const metadata = new Map();
   const pendingEmails = new Map();
   const confirmationCodes = new Map();
@@ -82,7 +84,7 @@ export async function browserFixture() {
       aud: "authenticated",
       role: "authenticated",
       email: address,
-      app_metadata: { provider: "email", providers: ["email"] },
+      app_metadata: { provider: "email", providers: ["email"], ...appMetadata.get(id) },
       user_metadata: metadata.get(id) ?? {},
       new_email: pendingEmails.get(id),
       created_at: new Date().toISOString(),
@@ -111,6 +113,9 @@ export async function browserFixture() {
   const signatures = {
     reserve_owner_verification: ["address", "source_key"],
     owner_registration_account: [],
+    pending_owner_id: ["address"],
+    save_onboarding_customer: ["registration", "lease_key", "customer"],
+    begin_onboarding_checkout: ["actor", "venue", "source_key", "access_key", "billing", "lease_key", "zone"],
     begin_owner_registration: ["actor", "venue", "source_key", "access_key", "billing", "lease_key", "zone"],
     owner_venue_registrations: [],
     owner_registration_for_checkout: ["checkout"],
@@ -184,6 +189,7 @@ export async function browserFixture() {
     type: "recurring", tax_behavior: "inclusive", livemode: false, product: "prod_fixture",
     recurring: { interval: plan === "monthly" ? "month" : "year", interval_count: 1, usage_type: "licensed" },
   }]));
+  const stripeCustomers = new Map();
   const stripeSessions = new Map(), stripeSubscriptions = new Map(), stripeIdempotency = new Map(), portalRequests = [];
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, "http://localhost").pathname;
@@ -202,6 +208,11 @@ export async function browserFixture() {
         ? Object.fromEntries(new URLSearchParams(raw)) : JSON.parse(raw);
       if (path.startsWith("/test/stripe/v1/")) {
         const resource = path.slice("/test/stripe".length);
+        if (resource === "/v1/customers" && req.method === "POST") {
+          const key = req.headers["idempotency-key"];
+          if (!stripeCustomers.has(key)) stripeCustomers.set(key, { id: "cus_" + randomUUID().replaceAll("-",""), email: body.email });
+          return send(200, stripeCustomers.get(key));
+        }
         if (resource === "/v1/billing_portal/sessions" && req.method === "POST") {
           portalRequests.push(body);
           return send(200,{id:"bps_fixture",url:"https://billing.stripe.com/p/session/fixture"});
@@ -216,7 +227,7 @@ export async function browserFixture() {
           const session = { id, object: "checkout.session", status: "open", payment_status: "unpaid", mode: body.mode,
             currency: "aud", amount_total: price.unit_amount, livemode: false,
             metadata: { application: body["metadata[application]"], registration_id: body["metadata[registration_id]"] },
-            client_reference_id: body.client_reference_id, customer_email: body.customer_email,
+            client_reference_id: body.client_reference_id, customer: body.customer, customer_email: body.customer_email,
             line_items: { object: "list", data: [{ price, quantity: Number(body["line_items[0][quantity]"]) }] },
             url: "https://checkout.stripe.com/c/pay/" + id, success_url: body.success_url.replace("{CHECKOUT_SESSION_ID}", id), cancel_url: body.cancel_url,
             request: body,
@@ -246,7 +257,7 @@ export async function browserFixture() {
       if (path === "/test/resend/emails") {
         if (req.headers.authorization !== "Bearer " + resendKey) return send(401, {});
         if (body.subject === "Verify your email to register with Shiftbook") {
-          if (body.to?.length !== 1 || !ids.has(body.to[0]) || !body.text?.includes("flow=venue-registration")) return send(422,{});
+          if (body.to?.length !== 1 || !ids.has(body.to[0]) || !(/\b\d{6}\b/.test(body.text))) return send(422,{});
           sentOwnerEmails.push(body);
           return send(200,{id:randomUUID()});
         }
@@ -275,16 +286,13 @@ export async function browserFixture() {
         return send(200, { id: randomUUID() });
       }
       if (path === "/auth/v1/admin/generate_link") {
-        if (role === "service_role" && body.type === "magiclink") {
-          let id=ids.get(body.email);
-          if(!id) {
-            id=randomUUID(); ids.set(body.email,id);
-            await db.query("insert into auth.users(id,email,encrypted_password) values($1,$2,'')",[id,body.email]);
-          }
-          const hash=random();
-          for(const [token,details] of ownerTokens) if(details.id===id) ownerTokens.delete(token);
-          ownerTokens.set(hash,{id,expires:Date.now()+3600000});
-          return send(200,{id,email:body.email,identities:[],hashed_token:hash,verification_type:"magiclink",email_otp:"123456",action_link:"http://localhost/verify"});
+        if (role === "service_role" && body.type === "signup") {
+          const id = ids.get(body.email);
+          if (!id || (await db.query("select email_confirmed_at from auth.users where id=$1",[id])).rows[0]?.email_confirmed_at)
+            return send(422, { code: "email_exists" });
+          const code = String(randomInt(1000000)).padStart(6, "0");
+          ownerTokens.set(body.email, { id, code, expires: Date.now() + 3600000 });
+          return send(200,{ id,email:body.email,identities:[],hashed_token:random(),verification_type:"signup",email_otp:code });
         }
         if (role !== "service_role" || body.type !== "recovery" || !ids.has(body.email)) return send(403, {});
         const id = ids.get(body.email), hash = random();
@@ -296,9 +304,9 @@ export async function browserFixture() {
       }
       if (path === "/auth/v1/verify") {
         if(["magiclink","signup"].includes(body.type)) {
-          const verification=ownerTokens.get(body.token_hash);
-          if(!verification || verification.expires<Date.now()) return send(403,{message:"Invalid verification token"});
-          ownerTokens.delete(body.token_hash);
+          const verification=ownerTokens.get(body.email);
+          if(!verification || verification.code !== body.token || verification.expires<Date.now()) return send(403,{message:"Invalid verification token"});
+          ownerTokens.delete(body.email);
           const address=[...ids.keys()].find(email=>ids.get(email)===verification.id);
           await db.query("update auth.users set email_confirmed_at=now() where id=$1",[verification.id]);
           return send(200,await issue(address,"otp"));
@@ -332,6 +340,9 @@ export async function browserFixture() {
           }
           return send(200, await issue(address, confirmation.method));
         }
+        if (passwords.has(body.email) && passwords.get(body.email) === body.password &&
+            !(await db.query("select email_confirmed_at from auth.users where id=$1", [ids.get(body.email)])).rows[0]?.email_confirmed_at)
+          return send(400, { code: "email_not_confirmed", message: "Email not confirmed" });
         return passwords.has(body.email) &&
           passwords.get(body.email) === body.password
           ? send(200, await issue(body.email))
@@ -356,7 +367,7 @@ export async function browserFixture() {
       ) {
         if (role !== "service_role") return send(403, {});
         const creating = req.method === "POST",
-          uid = creating ? body.id : path.split("/").pop();
+          uid = creating ? (body.id ?? randomUUID()) : path.split("/").pop();
         const prior = [...ids.keys()].find(
           (address) => ids.get(address) === uid,
         );
@@ -383,10 +394,12 @@ export async function browserFixture() {
               uid,
             ]);
           await tx.query(
-            "update auth.users set raw_app_meta_data=$1,email_confirmed_at=now() where id=$2",
-            [body.app_metadata, uid],
+            "update auth.users set raw_app_meta_data=$1,email_confirmed_at=case when $3 then now() else email_confirmed_at end where id=$2",
+            [body.app_metadata, uid, body.email_confirm !== false],
           );
         });
+        if (body.app_metadata) appMetadata.set(uid, body.app_metadata);
+        if (body.user_metadata) metadata.set(uid, body.user_metadata);
         const nextPassword = body.password ?? passwords.get(prior);
         if (prior && prior !== address) {
           passwords.delete(prior);
@@ -562,15 +575,17 @@ export async function browserFixture() {
     harbourEmployee,
     formerEmployee,
     existingEmail,
+    stripeCustomers: () => [...stripeCustomers.values()],
     stripeSessions: () => [...stripeSessions.values()],
     portalRequests: () => portalRequests,
     sentOwnerEmails: () => sentOwnerEmails,
+    expireOwnerCode: email => { ownerTokens.get(email).expires = 0; },
     resetOwnerEmailCooldown: async () => { await db.query("update timesheet_private.owner_verification_limits set sent_at=clock_timestamp()-interval '61 seconds'"); },
     paidRegistrations: async () => (await db.query("select id,checkout_id,subscription_status,organisation_id,owner_user_id,timezone from timesheet_private.venue_registrations where paid_at is not null")).rows,
     payCheckout: id => {
       const session = stripeSessions.get(id);
       session.status = "complete"; session.payment_status = "paid";
-      session.customer = "cus_" + id; session.subscription = "sub_" + id;
+      session.customer ??= "cus_" + id; session.subscription = "sub_" + id;
       stripeSubscriptions.set(session.subscription, { id: session.subscription, object: "subscription", customer: session.customer,
         metadata: session.metadata, livemode: false, status: "active", cancel_at_period_end: false,
         items: { data: [{ price: session.line_items.data[0].price, quantity: 1, current_period_end: Math.floor(Date.now()/1000)+30*86400 }] },

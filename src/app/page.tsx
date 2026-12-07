@@ -196,11 +196,13 @@ export default function Home() {
                   <dt>Monthly</dt>
                   <dd className={styles.rateAmount}><strong>${venuePlan.monthly}</strong><span>/ month</span></dd>
                   <dd className={styles.billingNote}>Billed monthly</dd>
+                  <dd><Link className={styles.planLink} href={registerPath + "?plan=monthly"}>Choose monthly</Link></dd>
                 </div>
                 <div className={`${styles.rate} ${styles.annualRate}`}>
                   <dt>Annual <span className={styles.saving}>Save {Math.round(annualSaving / (venuePlan.monthly * 12) * 100)}%</span></dt>
                   <dd className={styles.rateAmount}><strong>${venuePlan.yearly / 12}</strong><span>/ month</span></dd>
                   <dd className={styles.billingNote}>${venuePlan.yearly} billed annually</dd>
+                  <dd><Link className={styles.planLink} href={registerPath + "?plan=annual"}>Choose yearly</Link></dd>
                 </div>
               </dl>
               <p className={styles.currency}>All prices in AUD, per venue. Save ${annualSaving} a year with annual billing.</p>

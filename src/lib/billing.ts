@@ -24,12 +24,12 @@ export function validateBillingPrice(price: Stripe.Price, plan: BillingPlan, req
     price.tax_behavior !== "inclusive") throw new Error("Stripe price does not match the advertised venue plan.");
 }
 
-export function checkoutParameters(registration: Registration, priceId: string, origin: string): Stripe.Checkout.SessionCreateParams {
+export function checkoutParameters(registration: Registration, priceId: string, origin: string, customer?: string | null): Stripe.Checkout.SessionCreateParams {
   return {
     mode: "subscription",
     allowed_payment_method_types: ["card"],
     line_items: [{ price: priceId, quantity: 1 }],
-    customer_email: registration.contact_email,
+    ...(customer ? { customer } : { customer_email: registration.contact_email }),
     client_reference_id: registration.id,
     metadata: { application: "shiftbook", registration_id: registration.id },
     subscription_data: { metadata: { application: "shiftbook", registration_id: registration.id } },

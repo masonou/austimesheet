@@ -1,55 +1,60 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { entryCookie, venueCookie, readDraft } from "@/lib/registration-draft";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { redirect } from "next/navigation";
-import { Brand } from "@/components/brand";
 import { VenueEnquiry } from "./venue-enquiry";
-import { OwnerEmailForm } from "./owner-form";
+import { AccountForm, VerificationForm } from "./owner-form";
+import { OnboardingShell } from "./onboarding-shell";
+import { pendingSignup } from "@/lib/pending-registration";
 import { ownerRegistrationAccount } from "@/lib/owner-registration";
+import { checkoutProgress } from "@/lib/stripe";
+import { isBillingPlan } from "@/lib/billing";
 import { serverClient } from "@/lib/supabase/server";
 import type { OwnerVenue } from "@/lib/venue-registration";
 import styles from "./register.module.css";
 
-export const metadata: Metadata = {
-  title: "Register your venue",
-  description: "Choose monthly or annual billing and register your hospitality venue with Shiftbook.",
-};
+export const metadata: Metadata = { title: "Register your venue", robots: { index: false, follow: false } };
 
 export default async function RegisterPage({ searchParams }: PageProps<"/account/register">) {
   const query = await searchParams;
   const account = await ownerRegistrationAccount();
-  if (account?.needs_password && !account.staff_invitation_pending) redirect("/account/register/password");
-  let venues: OwnerVenue[] = [];
-  if (account && !account.staff_invitation_pending) {
-    const result = await (await serverClient()).rpc("owner_venue_registrations");
-    if (result.error) throw new Error("Could not read your venue registrations.");
-    venues = result.data ?? [];
+  const plan = isBillingPlan(query.plan) ? query.plan : undefined;
+  if (!account) {
+    const pending = await pendingSignup();
+    if (pending && query.edit !== "email") return <OnboardingShell step={2}>
+      <VerificationForm email={pending.email} sentAt={pending.sentAt} deliveryError={query.notice === "delivery-error"} />
+    </OnboardingShell>;
+    const entry = readDraft((await cookies()).get(entryCookie)?.value);
+    return <OnboardingShell step={1}>
+      {query.notice === "verification-expired" && <p role="status" className={styles.notice}>That verification link has expired. Register or log in to continue.</p>}
+      <AccountForm initialPlan={plan ?? pending?.plan ?? entry.plan} initialName={pending?.name ?? entry.name} initialEmail={pending?.email ?? entry.email} />
+      {pending && <Link className={styles.back} href="/account/register">Back to verification</Link>}
+    </OnboardingShell>;
   }
+  if (account.staff_invitation_pending) return <OnboardingShell step={1}><section className={styles.card}>
+    <h1>Finish your staff invitation.</h1><p className={styles.intro}>Open your staff invitation and finish creating your account before registering a venue.</p>
+    <Link href="/workspace" className={styles.demo}>Your workplaces</Link>
+  </section></OnboardingShell>;
+  if (account.needs_password) redirect("/account/register/password");
+  const result = await (await serverClient()).rpc("owner_venue_registrations");
+  if (result.error) throw new Error("Could not read your venue registrations.");
+  const venues: OwnerVenue[] = result.data ?? [];
   const draft = venues.find(venue => !venue.paid_at);
-  return (
-    <div className={styles.page}>
-      <header className="topbar">
-        <Brand />
-        <Link className="quiet-link" href="/account/sign-in">
-          Staff sign in
-        </Link>
-      </header>
-      <main className={styles.main}>
-        <Link href="/" className={styles.back}>
-          <ArrowLeft size={16} aria-hidden /> Back to Shiftbook
-        </Link>
-        {!account ? <OwnerEmailForm expired={query.notice === "verification-expired"} />
-          : account.staff_invitation_pending ? <section className={styles.card}>
-            <h1>Finish your staff invitation.</h1><p className={styles.intro}>Open your staff invitation and finish creating your account before registering a venue.</p>
-            <Link href="/workspace" className={styles.demo}>Your workplaces</Link>
-          </section> : <>
-            {venues.filter(venue => !!venue.paid_at).map(venue => <Link className={styles.venueReady} key={venue.id}
-              href={venue.organisation_id ? `/workspace/${venue.organisation_id}/admin` : `/account/register/complete?session_id=${encodeURIComponent(venue.checkout_id ?? "")}`}>
-              {venue.organisation_id ? `Open ${venue.venue_name}` : `Finish setting up ${venue.venue_name}`}
-            </Link>)}
-            <VenueEnquiry cancelled={query.cancelled === "1"} email={account.email} draft={draft} />
-          </>}
-      </main>
-    </div>
-  );
+  const latest = draft ?? venues[0];
+  if (latest?.organisation_id && latest.subscription_status === "active") redirect(`/workspace/${latest.organisation_id}/admin`);
+  if (latest?.checkout_id && (latest.paid_at || await checkoutProgress(latest.checkout_id) !== "editable")) {
+    redirect("/account/register/complete?session_id=" + encodeURIComponent(latest.checkout_id));
+  }
+  const jar = await cookies();
+  const saved = readDraft(jar.get(venueCookie(account.id))?.value);
+  const version = draft ? JSON.stringify([draft.id, draft.venue_name, draft.timezone, draft.plan]) : undefined;
+  const serverDraft = account.draft?.version === version ? account.draft : undefined;
+  const edits = saved.version === version && saved.venue !== undefined ? saved : serverDraft;
+  const entryPlan = plan ?? readDraft(jar.get(entryCookie)?.value).plan;
+  const editedPlan = !plan || edits?.entryPlan === plan ? edits?.plan : undefined;
+  return <OnboardingShell step={3}>
+    <VenueEnquiry email={account.email} owner={account.id} entryPlan={entryPlan} initialPlan={editedPlan ?? entryPlan ?? draft?.plan ?? account.initialPlan}
+      initialName={edits?.venue ?? draft?.venue_name} initialZone={edits?.timezone ?? draft?.timezone} version={version} cancelled={query.cancelled === "1"} />
+  </OnboardingShell>;
 }

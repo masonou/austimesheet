@@ -16,8 +16,8 @@ export function billingPriceId(plan: BillingPlan) {
 }
 
 // Always retrieve current Stripe objects: webhook delivery order is not guaranteed.
-// The same reconciliation also runs on return from Checkout for its signed-in owner.
-export async function reconcileRegistration(registrationId: string, eventId: string | null = null, eventCreated: number | null = null) {
+// Only signature-verified webhook events can initiate reconciliation.
+async function reconcileRegistration(registrationId: string, eventId: string, eventCreated: number) {
   const db = serviceClient();
   const record = await db.rpc("venue_registration_for_event", { registration: registrationId });
   if (record.error) throw new Error("Could not read registration.");
@@ -74,4 +74,15 @@ export async function handleStripeEvent(event: Stripe.Event) {
   }
   if (registration && /^[a-f0-9-]{36}$/.test(registration))
     await reconcileRegistration(registration, event.id, event.created);
+}
+
+// Distinguish an abandoned Checkout from one waiting for its signed webhook.
+// This read only selects the screen. It never provisions a venue.
+export async function checkoutProgress(id: string) {
+  try {
+    const session = await stripeClient().checkout.sessions.retrieve(id);
+    return session.status === "complete" ? "confirming" : "editable";
+  } catch {
+    return "unavailable";
+  }
 }
