@@ -39,6 +39,7 @@ export async function browserFixture() {
   const pendingEmails = new Map();
   const confirmationCodes = new Map();
   const recoveryTokens = new Map();
+  let ownerCodeLength = 6;
   const ownerTokens = new Map(), sentOwnerEmails = [];
   const sentPasswordEmails = [];
   const sentContactEmails = [];
@@ -290,7 +291,7 @@ export async function browserFixture() {
           const id = ids.get(body.email);
           if (!id || (await db.query("select email_confirmed_at from auth.users where id=$1",[id])).rows[0]?.email_confirmed_at)
             return send(422, { code: "email_exists" });
-          const code = String(randomInt(1000000)).padStart(6, "0");
+          const code = String(randomInt(10 ** ownerCodeLength)).padStart(ownerCodeLength, "0");
           ownerTokens.set(body.email, { id, code, expires: Date.now() + 3600000 });
           return send(200,{ id,email:body.email,identities:[],hashed_token:random(),verification_type:"signup",email_otp:code });
         }
@@ -579,6 +580,7 @@ export async function browserFixture() {
     stripeSessions: () => [...stripeSessions.values()],
     portalRequests: () => portalRequests,
     sentOwnerEmails: () => sentOwnerEmails,
+    setOwnerCodeLength: length => { ownerCodeLength = length; },
     expireOwnerCode: email => { ownerTokens.get(email).expires = 0; },
     resetOwnerEmailCooldown: async () => { await db.query("update timesheet_private.owner_verification_limits set sent_at=clock_timestamp()-interval '61 seconds'"); },
     paidRegistrations: async () => (await db.query("select id,checkout_id,subscription_status,organisation_id,owner_user_id,timezone from timesheet_private.venue_registrations where paid_at is not null")).rows,

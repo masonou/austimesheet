@@ -34,11 +34,11 @@ export function AccountForm({ initialPlan, initialEmail = "", initialName = "" }
       {state.error && <p className="error" role="alert">{state.error}</p>}
       <Button disabled={pending}>{pending ? "Creating account…" : "Create account"}</Button>
     </form>
-    <p className={styles.paymentNote}>Already have an account? <Link href="/account/sign-in?next=register">Log in</Link></p>
+    <p className={styles.paymentNote}>Already have an account? <Link href="/account/sign-in?next=register">Log in</Link> or <Link href="/account/forgot-password">reset your password</Link>.</p>
   </section>;
 }
 
-export function VerificationForm({ email, sentAt, deliveryError }: { email: string; sentAt: number; deliveryError: boolean }) {
+export function VerificationForm({ email, sentAt, deliveryError }: { email: string; sentAt: number; deliveryError?: string }) {
   const [state, submit, verifying] = useActionState(verifyOwnerCode, {});
   const [resend, send, sending] = useActionState(resendOwnerCode, {});
   const [code, setCode] = useState("");
@@ -52,7 +52,7 @@ export function VerificationForm({ email, sentAt, deliveryError }: { email: stri
   return <section className={styles.card}>
     <h1>Verify your email.</h1>
     <p className={styles.intro}>Enter the six-digit code for <strong>{email}</strong>.</p>
-    {deliveryError && !resend.message && <p className="error" role="alert">We couldn’t deliver your code. Request another code or correct your email below.</p>}
+    {deliveryError && !resend.message && <p className="error" role="alert">{deliveryError}</p>}
     <form action={submit} className={styles.form}>
       <div><label htmlFor="owner-code">Verification code</label>
         <Input className={styles.code} id="owner-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code"

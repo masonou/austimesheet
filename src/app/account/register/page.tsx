@@ -6,11 +6,12 @@ import { redirect } from "next/navigation";
 import { VenueEnquiry } from "./venue-enquiry";
 import { AccountForm, VerificationForm } from "./owner-form";
 import { OnboardingShell } from "./onboarding-shell";
-import { pendingSignup } from "@/lib/pending-registration";
+import { pendingOwnerId, pendingSignup } from "@/lib/pending-registration";
 import { ownerRegistrationAccount } from "@/lib/owner-registration";
 import { checkoutProgress } from "@/lib/stripe";
 import { isBillingPlan } from "@/lib/billing";
 import { serverClient } from "@/lib/supabase/server";
+import { registrationAccountError, registrationOtpConfigurationError } from "@/lib/venue-registration";
 import type { OwnerVenue } from "@/lib/venue-registration";
 import styles from "./register.module.css";
 
@@ -22,14 +23,18 @@ export default async function RegisterPage({ searchParams }: PageProps<"/account
   const plan = isBillingPlan(query.plan) ? query.plan : undefined;
   if (!account) {
     const pending = await pendingSignup();
-    if (pending && query.edit !== "email") return <OnboardingShell step={2}>
-      <VerificationForm email={pending.email} sentAt={pending.sentAt} deliveryError={query.notice === "delivery-error"} />
+    const canVerify = pending && await pendingOwnerId(pending.email) === pending.userId;
+    if (pending && canVerify && query.edit !== "email") return <OnboardingShell step={2}>
+      <VerificationForm email={pending.email} sentAt={pending.sentAt} deliveryError={query.notice === "otp-configuration" && process.env.NODE_ENV === "development"
+        ? registrationOtpConfigurationError : ["delivery-error", "otp-configuration"].includes(String(query.notice))
+          ? "We couldn’t deliver your code. Request another code or correct your email below." : undefined} />
     </OnboardingShell>;
     const entry = readDraft((await cookies()).get(entryCookie)?.value);
     return <OnboardingShell step={1}>
+      {pending && !canVerify && <p role="alert" className={styles.notice}>{registrationAccountError}</p>}
       {query.notice === "verification-expired" && <p role="status" className={styles.notice}>That verification link has expired. Register or log in to continue.</p>}
       <AccountForm initialPlan={plan ?? pending?.plan ?? entry.plan} initialName={pending?.name ?? entry.name} initialEmail={pending?.email ?? entry.email} />
-      {pending && <Link className={styles.back} href="/account/register">Back to verification</Link>}
+      {pending && canVerify && <Link className={styles.back} href="/account/register">Back to verification</Link>}
     </OnboardingShell>;
   }
   if (account.staff_invitation_pending) return <OnboardingShell step={1}><section className={styles.card}>

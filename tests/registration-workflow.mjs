@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import Stripe from "stripe";
+import { createHmac, randomUUID } from "node:crypto";
 
 export async function verifyRegistration(page, fixture, base) {
   const password = "NewOwnerPassword!2026";
@@ -15,6 +16,46 @@ export async function verifyRegistration(page, fixture, base) {
     await p.getByLabel("Verification code").fill(code);
     await p.getByRole("button", {name:"Verify email", exact:true}).click();
   }
+
+  const configurationContext = await page.context().browser().newContext();
+  try {
+    const configPage = await configurationContext.newPage();
+    fixture.setOwnerCodeLength(8);
+    await configPage.goto(base + "/account/register");
+    await create(configPage, "otp-settings@example.test");
+    await configPage.getByRole("alert").filter({hasText:"Supabase Email OTP length must be set to 6 digits"}).waitFor();
+    assert.equal(fixture.sentOwnerEmails().length, 0);
+  } finally {
+    fixture.setOwnerCodeLength(6);
+    await configurationContext.close();
+  }
+
+  const returningContext = await page.context().browser().newContext();
+  try {
+    const returning = await returningContext.newPage();
+    await returning.goto(base + "/account/register");
+    await returning.getByLabel("Full name").fill("Returning owner");
+    await returning.getByLabel("Email address", {exact:true}).fill(fixture.existingEmail);
+    await returning.getByLabel("Password", {exact:true}).fill("DifferentPassword!2026");
+    await returning.getByRole("button", {name:"Create account"}).click();
+    await returning.getByRole("alert").filter({hasText:"couldn’t start email verification"}).waitFor();
+    assert.equal(await returning.getByLabel("Verification code").count(), 0);
+    assert.equal(fixture.sentOwnerEmails().length, 0);
+    assert(!(await returningContext.cookies()).some(c => c.name === "shiftbook-pending-signup"));
+
+    // Older builds stored a signed continuation with an unrelated random user ID.
+    const payload = Buffer.from(JSON.stringify({email:fixture.existingEmail,userId:randomUUID(),sentAt:Date.now()})).toString("base64url");
+    const mac = createHmac("sha256",fixture.env.SUPABASE_SECRET_KEY).update("owner-signup:"+payload).digest("base64url");
+    await returningContext.addCookies([{name:"shiftbook-pending-signup",value:payload+"."+mac,url:base,httpOnly:true,sameSite:"Lax"}]);
+    await returning.reload();
+    await returning.getByRole("alert").filter({hasText:"couldn’t start email verification"}).waitFor();
+    assert.equal(await returning.getByLabel("Verification code").count(), 0);
+    await returning.getByRole("link",{name:"Log in",exact:true}).click();
+    await returning.getByLabel("Work email").fill(fixture.existingEmail);
+    await returning.getByLabel("Password",{exact:true}).fill(fixture.password);
+    await returning.getByRole("button",{name:"Sign in",exact:true}).click();
+    await returning.getByRole("heading",{name:"Set up your venue."}).waitFor();
+  } finally { await returningContext.close(); }
 
   for (const entry of ["monthly", null, "annual"]) {
     const context = entry === "annual" ? null : await page.context().browser().newContext({viewport: {width:390,height:844}, timezoneId:"Australia/Adelaide"});

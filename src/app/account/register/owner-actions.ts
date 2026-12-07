@@ -1,9 +1,10 @@
 "use server";
 
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { pendingOwnerId, pendingSignup, rememberSignup, forgetSignup } from "@/lib/pending-registration";
 import { entryCookie } from "@/lib/registration-draft";
+import { registrationAccountError, registrationOtpConfigurationError } from "@/lib/venue-registration";
 import { isBillingPlan } from "@/lib/billing";
 import { redirect } from "next/navigation";
 import { isAuthWeakPasswordError } from "@supabase/supabase-js";
@@ -55,7 +56,8 @@ export async function createOwner(_: OwnerSignupState, form: FormData): Promise<
   const validation = validateResetPassword(password, password);
   if (validation) return { error: validation.message };
   if (await ownerRegistrationAccount()) redirect("/account/register");
-  let delivered = true, signedIn = false, remembered = false;
+  let deliveryError: string | null = null;
+  let signedIn = false, remembered = false;
   try {
     if (!await reserveCode(email)) return { error: "Please wait before requesting another code, or log in to resume registration." };
     const { data, error } = await serviceClient().auth.admin.createUser({
@@ -75,15 +77,19 @@ export async function createOwner(_: OwnerSignupState, form: FormData): Promise<
       if (check.error?.code === "email_not_confirmed") userId = await pendingOwnerId(email) ?? undefined;
       signedIn = !!check.data.session;
     }
-    if (!signedIn) {
-      await rememberSignup({ email, name: name.trim(), plan: isBillingPlan(plan) ? plan : undefined, sentAt: Date.now(), userId: userId ?? randomUUID() }, origin);
+    if (!signedIn && !userId) {
+      await forgetSignup();
+      return { error: registrationAccountError };
+    }
+    if (!signedIn && userId) {
+      await rememberSignup({ email, name: name.trim(), plan: isBillingPlan(plan) ? plan : undefined, sentAt: Date.now(), userId }, origin);
       remembered = true;
     }
-    if (userId) delivered = await sendOwnerVerification(email, userId);
-  } catch { delivered = false; }
+    if (userId) deliveryError = await sendOwnerVerification(email, userId);
+  } catch { deliveryError = "delivery-error"; }
   if (signedIn) await forgetSignup();
-  if (!delivered && !remembered) return { error: "Registration is temporarily unavailable. Please try again." };
-  redirect("/account/register" + (delivered ? "" : "?notice=delivery-error"));
+  if (deliveryError && !remembered) return { error: "Registration is temporarily unavailable. Please try again." };
+  redirect("/account/register" + (deliveryError ? "?notice=" + deliveryError : ""));
 }
 
 export async function verifyOwnerCode(_: OwnerSignupState, form: FormData): Promise<OwnerSignupState> {
@@ -106,9 +112,12 @@ export async function resendOwnerCode(): Promise<OwnerSignupState> {
   const origin = await registrationOrigin(), pending = await pendingSignup();
   if (!origin || !pending) return { error: "Reopen registration to continue." };
   try {
+    if (await pendingOwnerId(pending.email) !== pending.userId) return { error: registrationAccountError };
     if (!await reserveCode(pending.email)) return { error: "Please wait before requesting another code." };
     await rememberSignup({ ...pending, sentAt: Date.now() }, origin);
-    if (await pendingOwnerId(pending.email) === pending.userId && !await sendOwnerVerification(pending.email, pending.userId)) throw new Error();
+    const issue = await sendOwnerVerification(pending.email, pending.userId);
+    if (issue === "otp-configuration" && process.env.NODE_ENV === "development") return { error: registrationOtpConfigurationError };
+    if (issue) throw new Error();
     return { message: "Check your inbox for your new code." };
   } catch { return { error: "We couldn’t send the code. Please try again after the cooldown." }; }
 }
