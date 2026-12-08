@@ -24,7 +24,7 @@ export function VenueEnquiry({ cancelled, email, owner, initialPlan, initialName
 }) {
   const [state, submit, pending] = useActionState(submitVenueEnquiry, {});
   const detected = useSyncExternalStore(subscribe, browserZone, () => "Australia/Brisbane");
-  const [details, setDetails] = useState<Details>({ venue: initialName ?? "", timezone: initialZone ?? "", plan: initialPlan ?? "" });
+  const [details, setDetails] = useState<Details>({ venue: initialName ?? "", timezone: initialZone === "Australia/Lindeman" ? "Australia/Brisbane" : initialZone ?? "", plan: initialPlan ?? "" });
   const [saveError, setSaveError] = useState(false);
   function persist(value: Details) {
     void saveVenueDraft({ ...value, version, entryPlan }).then(ok => setSaveError(!ok), () => setSaveError(true));

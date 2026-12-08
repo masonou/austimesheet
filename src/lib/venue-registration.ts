@@ -9,10 +9,11 @@ export const venueTimezones = [
   ["Australia/Broken_Hill", "Broken Hill"],
   ["Australia/Eucla", "Eucla"],
   ["Australia/Lord_Howe", "Lord Howe Island"],
-  ["Australia/Lindeman", "Lindeman Island"],
 ] as const;
 
-export const validVenueTimezone = (value: unknown): value is string => typeof value === "string" && venueTimezones.some(([zone]) => zone === value);
+// Continue accepting the zone on historical registrations and saved drafts.
+export const validVenueTimezone = (value: unknown): value is string => typeof value === "string" &&
+  (value === "Australia/Lindeman" || venueTimezones.some(([zone]) => zone === value));
 export type OwnerRegistrationAccount = { id: string; email: string; needs_password: boolean; staff_invitation_pending: boolean; initialPlan?: "monthly" | "annual"; draft?: { version?: string; venue?: string; timezone?: string; plan?: "monthly" | "annual"; entryPlan?: "monthly" | "annual" } };
 export type OwnerVenue = { id: string; venue_name: string; plan: "monthly" | "annual"; timezone: string; paid_at: string | null; organisation_id: string | null; checkout_id: string | null; subscription_status: string | null };
 
