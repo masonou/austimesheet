@@ -101,7 +101,18 @@ For old, manually provisioned guest records without an owner account, the existi
 
 Legacy enquiries remain in `timesheet_private.venue_enquiries`. Run `npm test`, `npm run test:browser` and `npm run test:account-browser` for the isolated database and browser suites. The browser suite exercises all three registration entries, code verification and recovery, saved drafts, checkout retries, webhook delays and dashboard activation.
 
-For the opt-in hosted sandbox test, configure the sandbox Stripe API key and Price IDs, then run `STRIPE_CLI=~/.stripe/bin/stripe node --env-file=.env.local tests/stripe-sandbox-checkout.mjs`. Set `CHROME_PATH` if Chrome is installed elsewhere. This test uses isolated Auth, email and database fixtures with real Stripe sandbox Checkout. It attempts a declined card, retries with a successful test card, checks the signed webhook and dashboard redirect, and cancels its test subscription. Sandbox transaction and customer history remain visible in Stripe.
+For the opt-in hosted sandbox test, configure the sandbox Stripe API key and Price IDs, then run:
+
+```sh
+STRIPE_CLI=~/.stripe/bin/stripe node --env-file=.env.local tests/stripe-sandbox-checkout.mjs
+STRIPE_TEST_PLAN=annual STRIPE_CLI=~/.stripe/bin/stripe node --env-file=.env.local tests/stripe-sandbox-checkout.mjs
+```
+
+The first command tests monthly billing and the second tests yearly billing. The test starts its own local app and Stripe CLI listener, passes the listener’s signing secret privately to that app, and stops both when finished. Set `CHROME_PATH` if Chrome is installed elsewhere. It uses isolated Auth, email and database fixtures with real Stripe sandbox Checkout. It attempts a declined card, retries with a successful test card, checks the signed webhook and dashboard redirect, and cancels its test subscription. Sandbox transaction and customer history remain visible in Stripe.
+
+For manual browser testing against your development app, keep the local listener from the instructions above running for the duration of checkout and payment confirmation. Its forwarding port and signing secret must match the development app. Reaching the success URL keeps the user on payment confirmation until the signed webhook records an active subscription.
+
+Onboarding validation completed on 8 December 2026. All 68 automated tests, both browser suites, lint, TypeScript and the production build passed. The browser checks covered registration entries, existing account recovery, OTP configuration errors, incorrect and expired codes, resend limits, email correction, saved progress across devices, plan changes, payment cancellation, delayed and replayed webhooks, duplicate prevention, mobile layout, Australian timezones, employee authentication and tenant isolation. Real hosted Stripe sandbox payments passed for monthly AUD 20 and yearly AUD 180, including a declined card followed by a successful retry, an HTTP 200 signed webhook, one provisioned venue and the dashboard redirect. The test subscriptions were cancelled. These hosted payment runs used isolated Auth, email and database fixtures. Hosted Supabase and inbox delivery were outside those automated runs.
 
 ### Switching from sandbox to live payments
 

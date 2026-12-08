@@ -19,7 +19,9 @@ import { paidCheckoutMatches, validateBillingPrice } from "../src/lib/billing.ts
 const key = process.env.STRIPE_SECRET_KEY ?? "";
 assert(/^sk_test_/.test(key), "A Stripe sandbox key is required");
 const stripe = new Stripe(key, { maxNetworkRetries: 0, timeout: 12000 });
-const plan = "monthly", priceId = process.env.STRIPE_MONTHLY_PRICE_ID;
+const plan = process.env.STRIPE_TEST_PLAN || "monthly";
+assert(["monthly", "annual"].includes(plan), "Choose monthly or annual for the sandbox test");
+const priceId = process.env[plan === "monthly" ? "STRIPE_MONTHLY_PRICE_ID" : "STRIPE_ANNUAL_PRICE_ID"];
 const registration = { plan, contact_email: "onboarding-smoke@example.test" };
 const app = await mkdtemp(join(tmpdir(), "shiftbook-sandbox-"));
 const localEnv = Object.fromEntries(["PATH", "HOME", "TMPDIR", "LANG", "SystemRoot"].filter(name => process.env[name]).map(name => [name, process.env[name]]));
@@ -40,7 +42,7 @@ try {
   // process. Never log CLI output or change the project's environment file.
   stage = "connecting the sandbox webhook listener";
   listener = spawn(process.env.STRIPE_CLI || "stripe", ["listen","--latest","--events","checkout.session.completed","--forward-to",origin+"/api/stripe/webhook"],
-    { env: { ...localEnv, STRIPE_API_KEY:key }, stdio:["ignore","pipe","pipe"] });
+    { env: { ...localEnv, STRIPE_API_KEY:key }, detached:process.platform !== "win32", stdio:["ignore","pipe","pipe"] });
   const signingSecret = await new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error("Listener unavailable")), 20000);
     const stopped = () => { clearTimeout(timeout); reject(new Error("Listener stopped")); };
@@ -59,7 +61,7 @@ try {
   server = spawn(process.execPath, [join(app, "node_modules/next/dist/bin/next"), "dev", "--hostname", "127.0.0.1", "--port", String(port)], {
     cwd:app, stdio:"ignore", env: { ...localEnv, ...fixture.env,
       STRIPE_SECRET_KEY:key, STRIPE_WEBHOOK_SECRET:signingSecret,
-      STRIPE_MONTHLY_PRICE_ID:priceId, STRIPE_ANNUAL_PRICE_ID:process.env.STRIPE_ANNUAL_PRICE_ID,
+      STRIPE_MONTHLY_PRICE_ID:process.env.STRIPE_MONTHLY_PRICE_ID, STRIPE_ANNUAL_PRICE_ID:process.env.STRIPE_ANNUAL_PRICE_ID,
       NODE_OPTIONS:"--import=" + pathToFileURL(join(process.cwd(),"tests/resend-fetch-fixture.mjs")).href,
       SHIFTBOOK_TEST_RESEND_ENDPOINT:fixture.resendEndpoint,
       SHIFTBOOK_APP_ORIGIN:origin, SHIFTBOOK_KIOSK_ORIGIN:"http://127.0.0.1:"+port, NEXT_TELEMETRY_DISABLED:"1",
@@ -76,7 +78,7 @@ try {
   page = await browser.newPage();
   page.setDefaultTimeout(20000);
   stage = "registering and verifying the fixture owner";
-  await page.goto(origin + "/account/register?plan=monthly");
+  await page.goto(origin + "/account/register?plan=" + plan);
   await page.getByLabel("Full name").fill("Shiftbook Test");
   await page.getByLabel("Email address",{exact:true}).fill(registration.contact_email);
   await page.getByLabel("Password",{exact:true}).fill("SandboxOwner!2026");
@@ -87,7 +89,7 @@ try {
   await page.getByRole("button",{name:"Verify email",exact:true}).click();
   await page.getByLabel("Venue name").fill("Sandbox smoke venue");
   await page.getByLabel("Venue timezone").selectOption("Australia/Sydney");
-  assert(await page.getByRole("radio",{name:/Monthly/}).isChecked());
+  assert(await page.getByRole("radio",{name:plan === "monthly" ? /Monthly/ : /Yearly/}).isChecked());
   assert(listener.exitCode === null, "Stripe CLI listener unavailable");
   stage = "opening hosted Checkout from the application";
   await page.getByRole("button",{name:"Continue to payment"}).click();
@@ -145,14 +147,21 @@ try {
   assert.equal(records[0].timezone, "Australia/Sydney");
   assert(records[0].organisation_id);
   console.log("PASS signed sandbox webhook, one active venue and automatic dashboard redirect.");
-  console.log("PASS Stripe-hosted decline and retried monthly sandbox payment, AUD 20 total, active subscription and return URL.");
+  console.log(`PASS Stripe-hosted decline and retried ${plan} sandbox payment, AUD ${plan === "monthly" ? 20 : 180} total, active subscription and return URL.`);
 } catch (error) {
   // Provider and browser exceptions can contain secrets or the Checkout URL.
   console.error("Sandbox check stopped while " + stage + " (" + (error.type || error.name) + ").");
   process.exitCode = 1;
 } finally {
   await browser?.close();
-  listener?.kill("SIGTERM");
+  if (listener) {
+    // The CLI launcher starts a native child. Stop the whole test-owned process
+    // group so its child cannot keep listening after this run finishes.
+    try {
+      if (process.platform === "win32") listener.kill("SIGTERM");
+      else process.kill(-listener.pid, "SIGTERM");
+    } catch { /* The listener may already have exited. */ }
+  }
   listener?.stdout?.destroy();
   listener?.stderr?.destroy();
   if (session && !session.livemode) {

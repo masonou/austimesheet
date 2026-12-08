@@ -28,13 +28,13 @@ export function AccountForm({ initialPlan, initialEmail = "", initialName = "" }
         value={email} onChange={e => setEmail(e.target.value)} /></div>
       <div><label htmlFor="owner-password">Password</label><div className={styles.password}>
         <Input id="owner-password" name="password" type={visible ? "text" : "password"} autoComplete="new-password" required minLength={8}
-          aria-describedby="password-hint" value={password} onChange={e => setPassword(e.target.value)} />
+          value={password} onChange={e => setPassword(e.target.value)} />
         <button type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(!visible)}>{visible ? "Hide" : "Show"}</button>
-      </div><p className={styles.paymentNote} id="password-hint">At least 8 characters, up to 72 bytes.</p></div>
+      </div></div>
       {state.error && <p className="error" role="alert">{state.error}</p>}
       <Button disabled={pending}>{pending ? "Creating account…" : "Create account"}</Button>
     </form>
-    <p className={styles.paymentNote}>Already have an account? <Link href="/account/sign-in?next=register">Log in</Link> or <Link href="/account/forgot-password">reset your password</Link>.</p>
+    <p className={styles.paymentNote}>Already have an account? <Link href="/account/sign-in?next=register">Log in</Link>.</p>
   </section>;
 }
 
