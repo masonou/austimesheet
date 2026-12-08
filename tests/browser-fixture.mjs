@@ -11,6 +11,7 @@ export async function browserFixture() {
   await db.exec(await readFile(new URL("../supabase/migrations/20261204000100_venue_billing.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../supabase/migrations/20261204000200_self_service_registration.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../supabase/migrations/20261207000100_onboarding_checkout.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../supabase/migrations/20261208000100_venue_tutorial.sql", import.meta.url), "utf8"));
   const harbour = (
     await db.query(
       "insert into organisations(name) values ('Harbour Pub') returning id",
@@ -128,6 +129,9 @@ export async function browserFixture() {
     venue_registration_for_event: ["registration"],
     record_venue_subscription: ["registration", "checkout", "customer", "subscription", "billing", "subscription_state", "period_end", "cancel_at_end", "stripe_event", "event_time", "expected_version"],
     venue_billing: ["org"],
+    venue_tutorial: ["org"],
+    set_venue_tutorial_preference: ["org", "minimize", "dismiss"],
+    record_venue_report_export: ["org"],
     submit_venue_enquiry: ["venue", "email", "source_key"],
     create_employee: [
       "org",
@@ -577,6 +581,12 @@ export async function browserFixture() {
     formerEmployee,
     existingEmail,
     stripeCustomers: () => [...stripeCustomers.values()],
+    addOwnerSetupEmployee: async org => {
+      await db.query("insert into employees(organisation_id,display_name) values($1,'Setup employee')",[org]);
+    },
+    activateOwnerSetupKiosk: async org => {
+      await db.query("insert into kiosk_devices(organisation_id,name,activated_at,expires_at) values($1,'Setup kiosk',now(),now()+interval '30 days')",[org]);
+    },
     stripeSessions: () => [...stripeSessions.values()],
     portalRequests: () => portalRequests,
     sentOwnerEmails: () => sentOwnerEmails,

@@ -64,6 +64,8 @@ export async function GET(
       "Content-Disposition",
       'attachment; filename="' + filename + '"',
     );
+    const tutorial = await client.rpc("record_venue_report_export", { org });
+    if (tutorial.error) console.warn("Could not record the report tutorial step.");
     return new Response(content, { headers });
   } catch (error) {
     return new Response(

@@ -82,6 +82,11 @@ The signed webhook handler retrieves the canonical Stripe session and subscripti
 
 Returning owners can sign in from `/account/register` to resume incomplete checkout or open a paid venue. Owners who pay and close the tab can sign in normally: the webhook creates their venue independently of the return page. Existing confirmed accounts retain their passwords and memberships. Earlier guest registrations can be claimed by the account that verifies the contact email; legacy unclaimed records are not provisioned automatically.
 
+The floating venue setup tutorial uses [the tutorial migration](supabase/migrations/20261208000100_venue_tutorial.sql). Apply it after the onboarding checkout migration. Venue administrators see eight clickable tasks across workspace tabs, with completed tasks crossed off. Employee creation, kiosk activation, kiosk clock-in/out and session audit events record completion transactionally. A successfully generated CSV or Excel export completes the report task. Existing employee, kiosk, attendance and audit records are backfilled when the migration runs. Earlier report exports have no historical record, so that task completes on the next export.
+
+Completion is shared by the venue and retained after employees are archived or kiosks removed. Minimization and permanent dismissal are saved separately for each administrator and venue. Dismissing an incomplete tutorial requires confirmation. Completed tutorials remain available until dismissed, and dismissal is permanent for that account at that venue. The widget refreshes progress every five seconds while the page is visible, on returning to the browser, and on workspace navigation. It appears for self-service venues with a linked owner registration. Employee workspaces and sample previews use their existing layouts.
+
+
 As the database owner, inspect paid registrations whose automatic setup needs attention:
 
 ```sql

@@ -9,7 +9,6 @@ import { validUuid } from "@/lib/kiosk/server";
 import { linkedOrigins } from "@/lib/hosts";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { AccountSettings } from "@/components/account-settings";
 import { VenueBilling } from "@/components/venue-billing";
 import { ContactPanel } from "@/components/contact-panel";
@@ -120,15 +119,6 @@ export default async function Dashboard({
   );
   return (
     <WorkspaceShell {...{ name, role, base, directory }}>
-      {role === "admin" && query.welcome === "1" && !directory && <section className="panel account-settings-panel" style={{ marginBottom: "1.25rem" }} aria-labelledby="venue-welcome-title">
-        <h2 id="venue-welcome-title">Welcome to {name}.</h2>
-        <p className="account-setting-hint">Your venue is ready. Add your employees, then activate a shared tablet so your team can clock in.</p>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem", marginTop: "1rem" }}>
-          <Link className="quiet-link" href={base + "?view=staff"}>Add employees</Link>
-          <Link className="quiet-link" href={base + "?view=kiosks"}>Set up your kiosk</Link>
-          <Link className="quiet-link" href={base + "?view=account"}>Manage your account</Link>
-        </div>
-      </section>}
       {directory ? (
         <StaffList staff={staff} org={route.org} />
       ) : (
