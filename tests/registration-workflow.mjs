@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import Stripe from "stripe";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createHmac, randomUUID } from "node:crypto";
 
 export async function verifyRegistration(page, fixture, base) {
@@ -57,12 +59,20 @@ export async function verifyRegistration(page, fixture, base) {
     await returning.getByRole("heading",{name:"Set up your venue."}).waitFor();
   } finally { await returningContext.close(); }
 
+  async function assertCompactLayout(p) {
+    assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const size = await p.getByRole("heading", {level:1}).evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+    assert(size >= 28 && size <= 36, `Unexpected onboarding heading size ${size}px`);
+  }
+
   for (const entry of ["monthly", null, "annual"]) {
     const context = entry === "annual" ? null : await page.context().browser().newContext({viewport: {width:390,height:844}, timezoneId:"Australia/Adelaide"});
     const p = context ? await context.newPage() : page;
     const email = (entry ?? "generic") + "-owner@example.test";
     await p.goto(base);
     await p.locator("#pricing").getByRole("link", {name:entry === "monthly" ? "Choose monthly" : entry === "annual" ? "Choose yearly" : "Register your venue"}).click();
+    await p.getByRole("heading",{name:"Create your account."}).waitFor();
+    await assertCompactLayout(p);
     await p.getByLabel("Full name").fill("New Owner");
     await p.reload();
     assert.equal(await p.getByLabel("Full name").inputValue(), "New Owner");
@@ -76,6 +86,7 @@ export async function verifyRegistration(page, fixture, base) {
     await create(p, email);
     await p.reload();
     assert(await p.getByText(email,{exact:true}).isVisible());
+    await assertCompactLayout(p);
     if (entry === "annual") {
       await p.goto(base + "/account/register/complete?session_id=cs_test_forged");
       await p.getByRole("heading",{name:"Verify your email."}).waitFor();
@@ -103,6 +114,42 @@ export async function verifyRegistration(page, fixture, base) {
     const radios = p.getByRole("radio");
     assert.equal(await radios.nth(0).isChecked(), entry === "monthly");
     assert.equal(await radios.nth(1).isChecked(), entry === "annual");
+    await assertCompactLayout(p);
+    const group = p.getByRole("group", {name:"Choose your billing"});
+    const cards = group.locator("label");
+    const monthlyCard = cards.filter({hasText:"Billed monthly"});
+    const yearlyCard = cards.filter({hasText:"Save $60 a year"});
+    assert(await yearlyCard.getByText("Save 25%",{exact:true}).isVisible());
+    assert(!(await group.innerText()).includes("$240"));
+    if (entry === "annual") {
+      const original = p.viewportSize();
+      for (const width of [1280, 768, 390, 320]) {
+        await p.setViewportSize({width, height:1000});
+        await assertCompactLayout(p);
+        const first = await cards.nth(0).boundingBox(), second = await cards.nth(1).boundingBox();
+        assert(Math.abs(first.width - second.width) < 1);
+        assert(Math.abs(first.height - second.height) < 1 || width <= 520);
+        if (width > 520) assert.equal(first.y, second.y);
+        else assert(second.y >= first.y + first.height);
+        assert(await yearlyCard.getByText("Save 25%",{exact:true}).isVisible());
+        if (width === 1280 || width === 320)
+          await p.screenshot({path:join(tmpdir(), `shiftbook-venue-${width}.png`),fullPage:true});
+      }
+      await p.setViewportSize(original);
+      await p.getByLabel("Venue name").fill("Selection draft");
+      const zone = await p.getByLabel("Venue timezone").inputValue();
+      await monthlyCard.getByText("Billed monthly",{exact:true}).click();
+      assert(await radios.nth(0).isChecked());
+      await p.getByText("$20 AUD billed monthly. Payment details on the next step.",{exact:true}).waitFor();
+      assert(await yearlyCard.getByText("Save 25%",{exact:true}).isVisible());
+      await radios.nth(0).focus();
+      await p.keyboard.press("ArrowRight");
+      assert(await radios.nth(1).isChecked());
+      await p.getByText("$180 AUD billed annually. Payment details on the next step.",{exact:true}).waitFor();
+      assert(await cards.nth(1).evaluate(node => getComputedStyle(node).outlineStyle !== "none"));
+      assert.equal(await p.getByLabel("Venue name").inputValue(),"Selection draft");
+      assert.equal(await p.getByLabel("Venue timezone").inputValue(),zone);
+    }
     if (context) {
       await p.waitForFunction(() => document.querySelector("#venue-timezone")?.value === "Australia/Adelaide");
       assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -163,6 +210,7 @@ export async function verifyRegistration(page, fixture, base) {
   const paid = fixture.payCheckout(monthly.id);
   await page.goto(base + "/workspace");
   await page.getByRole("heading",{name:"Confirming your payment."}).waitFor();
+  await assertCompactLayout(page);
   await page.reload();
   assert.equal((await fixture.paidRegistrations()).length,0);
   const payload=JSON.stringify({id:"evt_fixture_paid",type:"checkout.session.completed",created:Math.floor(Date.now()/1000),data:{object:paid}});

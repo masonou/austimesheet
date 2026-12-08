@@ -3,66 +3,211 @@
   background: #f6f6ef;
 }
 .main {
-  width: min(100% - 2.25rem, 34rem);
+  width: min(100% - 2rem, 38rem);
   margin-inline: auto;
-  padding: clamp(2rem, 7vh, 5rem) 0 4rem;
+  padding: clamp(1.25rem, 3vh, 2rem) 0 2.5rem;
 }
-.back, .demo {
+.back,
+.demo {
   display: inline-flex;
   align-items: center;
-  gap: .5rem;
+  gap: 0.5rem;
   color: var(--primary);
   font-weight: 600;
 }
 .back {
   min-height: 44px;
-  margin-bottom: .8rem;
-  font-size: .9rem;
+  margin-bottom: 0.8rem;
+  font-size: 0.9rem;
 }
-.back:hover, .demo:hover { text-decoration: underline; }
+.back:hover,
+.demo:hover {
+  text-decoration: underline;
+}
 .card {
   border: 1px solid #d5ddcf;
   border-radius: 1.3rem;
   background: #fffefa;
-  padding: clamp(1.4rem, 5.8vw, 3rem);
+  padding: clamp(1.15rem, 4vw, 1.75rem);
 }
 .card h1 {
   font-family: Georgia, "Times New Roman", serif;
   font-weight: 500;
-  font-size: clamp(2.35rem, 6vw, 3.4rem);
-  letter-spacing: -.055em;
-  line-height: 1.05;
+  font-size: clamp(1.8rem, 5vw, 2.25rem);
+  letter-spacing: -0.035em;
+  line-height: 1.15;
 }
 .intro {
-  margin: 1.1rem 0 2rem;
+  margin: 0.6rem 0 1.25rem;
   color: #47594e;
-  font-size: 1.05rem;
+  font-size: 0.95rem;
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
-.stepLabel { color: #537155; font-size: .875rem; font-weight: 600; margin-bottom: .75rem; }
-.form select { width: 100%; min-height: 44px; border: 1px solid #cbd4bf; border-radius: .5rem; padding: .65rem 2.5rem .65rem .75rem; background-color: #fffefa; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23193e33' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .75rem center; font-size: 1rem; }
-.form select:focus-visible { outline: 2px solid #537155; outline-offset: 2px; }
+.stepLabel {
+  color: #537155;
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+}
+.form select {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #cbd4bf;
+  border-radius: 0.5rem;
+  padding: 0.65rem 2.5rem 0.65rem 0.75rem;
+  background-color: #fffefa;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23193e33' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  font-size: 1rem;
+}
+.form select:focus-visible {
+  outline: 2px solid #537155;
+  outline-offset: 2px;
+}
 .form {
   display: grid;
-  gap: 1.25rem;
+  gap: 1rem;
 }
-.billingOptions { display: grid; gap: .65rem; border: 0; padding: 0; min-width: 0; }
-.billingOptions legend { font-weight: 600; margin-bottom: .6rem; }
-.form .billingOptions label { display: flex; align-items: center; gap: .75rem; padding: .9rem; margin: 0; border: 1px solid #cbd4bf; border-radius: .6rem; cursor: pointer; }
-.billingOptions label:has(input:checked) { background: #ecf1e4; border-color: #537155; }
-.billingOptions input { width: 1.1rem; height: 1.1rem; accent-color: #193e33; flex-shrink: 0; }
-.billingOptions input:focus-visible { outline: 2px solid #537155; outline-offset: 4px; }
-.billingOptions strong { font-size: 1rem; }
-.billingOptions small { display: block; font-weight: 400; font-size: .875rem; margin-top: .25rem; }
-.paymentNote { color: #47594e; font-size: .875rem; line-height: 1.5; }
-.card > .paymentNote { margin-top: 1rem; }
-.notice { padding: .85rem; margin-bottom: 1rem; border-radius: .5rem; background: #ecf1e4; color: #2a4839; line-height: 1.5; }
+.accountContext {
+  margin: 0.6rem 0 1.25rem;
+  color: #47594e;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.accountContext strong {
+  font-weight: 500;
+}
+.billingOptions {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.billingOptions legend {
+  font-size: 0.94rem;
+  font-weight: 600;
+  margin-bottom: 0.6rem;
+}
+.billingCards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.form .billingCards label {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.65rem;
+  padding: 1rem 0.85rem;
+  margin: 0;
+  border: 2px solid #d5ddcf;
+  border-radius: 0.7rem;
+  cursor: pointer;
+}
+.billingCards label:has(input:checked) {
+  background: #ecf1e4;
+  border-color: #537155;
+}
+.billingCards label:has(input:focus-visible) {
+  outline: 2px solid #193e33;
+  outline-offset: 3px;
+}
+.billingCards input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.15rem;
+  accent-color: #193e33;
+}
+.billingContent {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.billingHeading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
+  min-height: 1.5rem;
+}
+.billingHeading strong {
+  font-size: 0.94rem;
+}
+.billingPrice {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.35rem;
+}
+.billingPrice strong {
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+}
+.billingPrice > span {
+  font-size: 0.8rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.billingDescription {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: #47594e;
+  line-height: 1.5;
+}
+.billingNotes {
+  display: grid;
+  gap: 0.4rem;
+  color: #47594e;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.paymentAction {
+  display: grid;
+  gap: 0.55rem;
+}
+.paymentAction .paymentNote {
+  text-align: center;
+  font-size: 0.8rem;
+}
+.accountSwitch {
+  margin-top: 0.6rem;
+}
+.accountSwitch .textButton {
+  font-size: 0.8rem;
+  color: #47594e;
+  font-weight: 400;
+}
+@media (max-width: 520px) {
+  .billingCards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.paymentNote {
+  color: #47594e;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.card > .paymentNote {
+  margin-top: 1rem;
+}
+.notice {
+  padding: 0.85rem;
+  margin-bottom: 1rem;
+  border-radius: 0.5rem;
+  background: #ecf1e4;
+  color: #2a4839;
+  line-height: 1.5;
+}
 .form label {
   display: block;
-  margin-bottom: .4rem;
+  margin-bottom: 0.4rem;
   font-weight: 600;
-  font-size: .94rem;
+  font-size: 0.94rem;
 }
 .form button {
   display: inline-flex;
@@ -70,23 +215,115 @@
   justify-content: center;
 }
 .form button {
-  gap: .7rem;
-  margin-top: .35rem;
+  gap: 0.7rem;
+  margin-top: 0.35rem;
 }
-.progress { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; margin: 0 0 1.5rem; padding: 0; }
-.progress li { position: relative; display: grid; justify-items: center; gap: .4rem; color: #58625b; font-size: .8rem; }
-.progress li > span:first-child { display: grid; place-items: center; position: relative; z-index: 1; width: 1.7rem; height: 1.7rem; border: 1px solid #aebbae; border-radius: 50%; background: #f6f6ef; }
-.progress li + li::before { content: ""; position: absolute; width: calc(100% - 1.7rem); height: 1px; background: #bdc8ba; left: calc(-50% + .85rem); top: .85rem; }
-.progress [aria-current], .progress [data-complete=true] { color: #193e33; font-weight: 600; }
-.progress [aria-current] > span:first-child { background: #193e33; color: white; }
-.progress [data-complete=true] > span:first-child { background: #dce8ce; }
-.password { position: relative; }
-.password input { padding-right: 4.25rem; }
-.password button { position: absolute; inset: 0 .4rem 0 auto; margin: 0; padding: .5rem; color: #193e33; font-weight: 600; }
-.form .code { font-family: ui-monospace, monospace; font-size: 1.6rem; letter-spacing: .45em; }
-.code::placeholder { color: #818a80; }
-.verificationActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
-.textButton, .verificationActions a, .paymentNote a { color: #193e33; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.textButton, .verificationActions a { display: inline-flex; align-items: center; min-height: 44px; font-size: .9rem; }
-.textButton:disabled { color: #626e64; text-decoration: none; }
-.saving { display: inline-block; margin-left: .6rem; padding: .12rem .45rem; border-radius: .3rem; background: #dce8ce; color: #254532; font-size: .75rem; }
+.progress {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+.progress li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  color: #58625b;
+  font-size: 0.8rem;
+}
+.progress li > span:first-child {
+  display: grid;
+  place-items: center;
+  position: relative;
+  z-index: 1;
+  width: 1.7rem;
+  height: 1.7rem;
+  border: 1px solid #aebbae;
+  border-radius: 50%;
+  background: #f6f6ef;
+}
+.progress li + li::before {
+  content: "";
+  position: absolute;
+  width: calc(100% - 1.7rem);
+  height: 1px;
+  background: #bdc8ba;
+  left: calc(-50% + 0.85rem);
+  top: 0.85rem;
+}
+.progress [aria-current],
+.progress [data-complete="true"] {
+  color: #193e33;
+  font-weight: 600;
+}
+.progress [aria-current] > span:first-child {
+  background: #193e33;
+  color: white;
+}
+.progress [data-complete="true"] > span:first-child {
+  background: #dce8ce;
+}
+.password {
+  position: relative;
+}
+.password input {
+  padding-right: 4.25rem;
+}
+.password button {
+  position: absolute;
+  inset: 0 0.4rem 0 auto;
+  margin: 0;
+  padding: 0.5rem;
+  color: #193e33;
+  font-weight: 600;
+}
+.form .code {
+  font-family: ui-monospace, monospace;
+  font-size: 1.6rem;
+  letter-spacing: 0.45em;
+}
+.code::placeholder {
+  color: #818a80;
+}
+.verificationActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.textButton,
+.verificationActions a,
+.paymentNote a {
+  color: #193e33;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.textButton,
+.verificationActions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.9rem;
+}
+.textButton:disabled {
+  color: #626e64;
+  text-decoration: none;
+}
+.saving {
+  display: inline-block;
+  padding: 0.12rem 0.45rem;
+  border-radius: 0.3rem;
+  background: #dce8ce;
+  color: #254532;
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.card :is(input, button, a):focus-visible {
+  outline: 2px solid #537155;
+  outline-offset: 3px;
+}
