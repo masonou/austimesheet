@@ -12,9 +12,6 @@ import styles from "./landing.module.css";
 export const metadata: Metadata = {
   title: "Timesheets for Australian hospitality venues",
   description: "Clock staff in on a shared tablet, review weekly timesheets and export hours for payroll. See Shiftbook pricing and register your venue.",
-  other: {
-    "business-profile-verification": "YISFiTY03CofmN5PKcOBf38yWCgNcvThW6Pzt8TpFTc",
-  },
 };
 
 const registerPath = "/account/register";
