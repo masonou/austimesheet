@@ -308,7 +308,7 @@
 .featureList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1rem; list-style: none; margin-top: 0.85rem; padding: 0; }
 .featureList li { display: flex; align-items: flex-start; gap: 0.55rem; color: #425747; font-size: 1rem; line-height: 1.45; }
 .featureList svg { flex-shrink: 0; margin-top: 0.16rem; color: #537155; }
-.planAction { margin-top: 1.15rem; }
+.planAction { border-top: 1px solid var(--line); padding-top: 1.15rem; margin-top: 1.25rem; }
 .planAction .primaryButton { width: 100%; font-size: 1rem; border: 0; cursor: pointer; }
 .planAction .primaryButton:hover { background: #2c5545; }
 .planAction .primaryButton:focus-visible { outline: 3px solid #83983d; outline-offset: 5px; }

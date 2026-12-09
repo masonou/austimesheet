@@ -30,7 +30,7 @@ export async function verifyLandingPricing(browser, base) {
         const cta = pricing.getByRole("button", { name: "Get started", exact: true });
         assert.equal(await cta.count(), 1);
         const ctaBox = await cta.boundingBox(), featureBox = await features.boundingBox();
-        assert(ctaBox.y + ctaBox.height < featureBox.y);
+        assert(ctaBox.y > featureBox.y + featureBox.height);
         const radioBox = await monthly.locator("..").boundingBox();
         assert(radioBox.height >= 44);
         if (width === 1280 || width === 320) {
