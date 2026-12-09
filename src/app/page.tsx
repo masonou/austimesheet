@@ -278,18 +278,18 @@ export default function Home() {
         >
           <div className={styles.pricingInner}>
             <div>
-              <p className={styles.eyebrow}>
+              {/* <p className={styles.eyebrow}>
                 <span /> Venue pricing
-              </p>
+              </p> */}
               <h2 id="pricing-title">
                 One venue.
                 <br />
                 <em>Unlimited staff.</em>
               </h2>
-              <p className={styles.pricingText}>
+              {/* <p className={styles.pricingText}>
                 One simple price for your whole team. Every feature included,
                 whichever way you pay.
-              </p>
+              </p> */}
             </div>
             <div className={styles.plan}>
               <dl className={styles.rates}>
