@@ -139,6 +139,7 @@ export function ContactForm({
         required
         readOnly={pending}
         placeholder="How can we help?"
+        aria-label="Your message"
         aria-invalid={result.field === "message"}
         aria-describedby={
           descriptionId + (result.field === "message" ? " " + errorId : "")

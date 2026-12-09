@@ -17,6 +17,8 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { ContactPanel } from "@/components/contact-panel";
+import { submitPublicContact } from "./contact-actions";
 import { venuePlan } from "@/lib/venue-plan";
 import styles from "./landing.module.css";
 
@@ -288,6 +290,9 @@ export default function Home() {
               <LandingPricing />
             </Suspense>
           </div>
+        </section>
+        <section className={styles.contact} id="contact" aria-label="Contact Shiftbook">
+          <ContactPanel submitAction={submitPublicContact} />
         </section>
       </main>
 

@@ -12,8 +12,8 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 })[character]!);
 
-// The calling server action supplies the source and identity. Future public
-// forms can use the same template with their own validated sender details.
+// The calling server action supplies the source and identity. Public forms
+// validate visitor details; dashboard forms use the authenticated account.
 export function contactEmailContent(context: ContactContext, message: string) {
   const source = context.source === "admin-dashboard" ? "Admin dashboard" : "Public website";
   const details = [

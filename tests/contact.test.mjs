@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { readFile } from "node:fs/promises";
 import { contactWhatsAppUrl, validateContactInput } from "../src/lib/contact.ts";
 import { contactEmailContent } from "../src/lib/contact-email-content.ts";
 import { testDatabase, workplace, roleQuery } from "./kiosk-db.mjs";
@@ -44,8 +45,33 @@ test("contact emails identify their source, support replies, and escape sender/m
 });
 
 let db;
-before(async () => { db = await testDatabase(); });
+before(async () => {
+  db = await testDatabase();
+  await db.exec(await readFile(new URL("../supabase/migrations/20261209000100_public_contact_email.sql", import.meta.url), "utf8"));
+});
 after(async () => { await db?.close(); });
+
+test("public contact limits are service-only, shared across sources per email, and bound source attempts", async () => {
+  const key = n => n.toString(16).padStart(64, "0");
+  const reserve = async (source, email, role = "service_role") =>
+    (await roleQuery(db, role, null, "select public.reserve_public_contact_email($1,$2) as allowed", [key(source), key(email)]))[0].allowed;
+  for (const role of ["anon", "authenticated"]) await assert.rejects(reserve(1, 2, role), { code: "42501" });
+  for (const role of ["anon", "authenticated", "service_role"])
+    await assert.rejects(roleQuery(db, role, null, "select * from timesheet_private.public_contact_email_limits"), { code: "42501" });
+  await assert.rejects(roleQuery(db, "service_role", null, "select public.reserve_public_contact_email('invalid',$1)", [key(2)]), { code: "22023" });
+  assert.equal(await reserve(1, 2), true);
+  assert.equal(await reserve(1, 2), false);
+  assert.equal(await reserve(3, 2), false);
+  await db.query("update timesheet_private.public_contact_email_limits set started_at=clock_timestamp()-interval '61 seconds' where key=$1", ["email:" + key(2)]);
+  assert.equal(await reserve(3, 2), true);
+  for (let i = 0; i < 10; i++) assert.equal(await reserve(4, 100 + i), true);
+  assert.equal(await reserve(4, 110), false);
+  await db.query("update timesheet_private.public_contact_email_limits set started_at=clock_timestamp()-interval '61 minutes' where key=$1", ["source:" + key(4)]);
+  assert.equal(await reserve(4, 110), true);
+  await db.query("update timesheet_private.public_contact_email_limits set started_at=clock_timestamp()-interval '2 days' where key=$1", ["email:" + key(100)]);
+  assert.equal(await reserve(5, 200), true);
+  assert.equal((await db.query("select count(*)::int as n from timesheet_private.public_contact_email_limits where key=$1", ["email:" + key(100)])).rows[0].n, 0);
+});
 
 test("contact email reservations require an active administrator and share a cooldown across venues", async () => {
   const f = await workplace(db), other = await workplace(db);

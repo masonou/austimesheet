@@ -302,6 +302,59 @@ try {
   assert.equal((await employee.request.get(base + "/workspace/" + fixture.org + "/employee?view=support")).status(), 404);
   assert.equal((await employee.request.get(base + "/workspace/" + fixture.org + "/admin?view=support")).status(), 404);
   console.log("PASS Support: admin-only tab, WhatsApp introduction, message validation, safe delivery with sender/source, failure retention, cooldown, mobile layout, and offline demo.");
+
+  const visitor = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
+  await visitor.goto(base);
+  await visitor.waitForLoadState("networkidle");
+  const contact = visitor.getByRole("region", { name: "Contact Shiftbook", exact: true });
+  const publicSend = contact.getByRole("button", { name: "Send", exact: true });
+  const publicMessage = contact.getByRole("textbox", { name: "Your message", exact: true });
+  const publicWhatsApp = new URL(await contact.getByRole("link", { name: "Chat on WhatsApp", exact: true }).getAttribute("href"));
+  assert.equal(publicWhatsApp.pathname, "/61459835820");
+  assert.match(publicWhatsApp.searchParams.get("text"), /ask about Shiftbook/);
+  const pricingBox = await visitor.locator("#pricing").boundingBox(), contactBox = await contact.boundingBox();
+  assert(contactBox.y >= pricingBox.y + pricingBox.height);
+  await publicSend.click();
+  await contact.getByRole("alert").getByText("Enter your name (up to 120 characters).").waitFor();
+  assert(await contact.getByLabel("Your name").evaluate(input => document.activeElement === input));
+  await contact.getByLabel("Your name").fill("Taylor <visitor>");
+  await contact.getByLabel("Email address", { exact: true }).fill("invalid");
+  await publicSend.click();
+  await contact.getByRole("alert").getByText("Enter a valid email address.").waitFor();
+  await contact.getByLabel("Email address", { exact: true }).fill("Visitor@Example.test");
+  await publicSend.click();
+  await contact.getByRole("alert").getByText("Write a message before sending.").waitFor();
+  await publicMessage.fill('Can Shiftbook help our café?\n<script>alert("hello")</script>');
+  for (const width of [1440, 390, 320]) {
+    await visitor.setViewportSize({ width, height: 1100 });
+    assert(await visitor.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await contact.screenshot({ path: join(tmpdir(), `shiftbook-public-contact-${width}.png`) });
+  }
+  const attemptsBefore = fixture.contactAttempts(), deliveredBefore = fixture.sentContactEmails().length;
+  fixture.failNextContactEmail();
+  await publicSend.click();
+  await contact.getByRole("alert").getByText(/We couldn’t send your message/).waitFor();
+  assert.match(await publicMessage.inputValue(), /help our café/);
+  assert.equal(await contact.getByLabel("Your name").inputValue(), "Taylor <visitor>");
+  await publicSend.click();
+  await contact.getByRole("alert").getByText(/Please wait before sending another message/).waitFor();
+  assert.equal(fixture.contactAttempts(), attemptsBefore + 1);
+  await fixture.resetPublicContactCooldown();
+  await publicSend.click();
+  await contact.getByRole("status").getByText("Thanks, we’ve received your message.").waitFor();
+  await contact.getByRole("status").getByText("We’ll reply to visitor@example.test.").waitFor();
+  assert.equal(fixture.sentContactEmails().length, deliveredBefore + 1);
+  const publicContactEmail = fixture.sentContactEmails().at(-1);
+  assert.deepEqual(publicContactEmail.to, ["mason.shiftbook@outlook.com"]);
+  assert.equal(publicContactEmail.reply_to, "visitor@example.test");
+  assert.equal(publicContactEmail.subject, "Shiftbook contact · Public website");
+  assert.match(publicContactEmail.text, /Source: Public website/);
+  assert.match(publicContactEmail.text, /Page: \/#contact/);
+  assert(!publicContactEmail.text.includes("Account ID"));
+  assert(!publicContactEmail.html.includes("<script>"));
+  assert(publicContactEmail.html.includes("Taylor &lt;visitor&gt;"));
+  await visitor.close();
+  console.log("PASS public contact: below pricing, anonymous WhatsApp/form, inline validation, 320px layout, failed-send retention, cooldown, and fixture delivery with public source and Reply-To.");
 } catch (error) {
   if (browser) {
     for (const [i, context] of browser.contexts().entries()) {

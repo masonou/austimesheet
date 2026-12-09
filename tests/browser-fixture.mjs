@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { randomBytes, randomUUID, createHmac, createHash, randomInt } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { testDatabase, workplace, roleQuery } from "./kiosk-db.mjs";
+import { validAccountEmail } from "../src/lib/account-settings.ts";
 
 // Local Auth/HTTP adapter for browser tests. All profile, registration, attendance
 // and RLS decisions go through the real migrations in an isolated database.
@@ -12,6 +13,7 @@ export async function browserFixture() {
   await db.exec(await readFile(new URL("../supabase/migrations/20261204000200_self_service_registration.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../supabase/migrations/20261207000100_onboarding_checkout.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../supabase/migrations/20261208000100_venue_tutorial.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../supabase/migrations/20261209000100_public_contact_email.sql", import.meta.url), "utf8"));
   const harbour = (
     await db.query(
       "insert into organisations(name) values ('Harbour Pub') returning id",
@@ -175,6 +177,7 @@ export async function browserFixture() {
     reserve_password_reset_email: ["org"],
     reserve_forgot_password_email: ["address", "source_key"],
     reserve_contact_email: ["org"],
+    reserve_public_contact_email: ["source_key", "email_key"],
     dashboard_invitation: ["target"],
     reserve_employee_access_email: ["org", "employee", "actor"],
     accept_dashboard_invitation: ["target", "invitation", "setup_session"],
@@ -277,7 +280,7 @@ export async function browserFixture() {
         if (body.subject?.startsWith("Shiftbook contact · ")) {
           contactAttempts++;
           if (failNextContactEmail) { failNextContactEmail = false; return send(503, { message: "Simulated contact delivery failure" }); }
-          if (body.from !== "Shiftbook <support@mail.shiftbook.com.au>" || body.to?.length !== 1 || body.to[0] !== "mason.shiftbook@outlook.com" || !ids.has(body.reply_to)) return send(422, {});
+          if (body.from !== "Shiftbook <support@mail.shiftbook.com.au>" || body.to?.length !== 1 || body.to[0] !== "mason.shiftbook@outlook.com" || !validAccountEmail(body.reply_to)) return send(422, {});
           sentContactEmails.push(body);
           return send(200, { id: randomUUID() });
         }
@@ -626,6 +629,7 @@ export async function browserFixture() {
     contactAttempts: () => contactAttempts,
     failNextContactEmail: () => { failNextContactEmail = true; },
     resetContactCooldown: async () => { await db.query("update timesheet_private.contact_email_limits set requested_at=clock_timestamp()-interval '61 seconds'"); },
+    resetPublicContactCooldown: async () => { await db.query("update timesheet_private.public_contact_email_limits set started_at=clock_timestamp()-interval '61 minutes'"); },
     resendEndpoint: "http://127.0.0.1:" + server.address().port + "/test/resend/emails",
     stripeEndpoint: "http://127.0.0.1:" + server.address().port + "/test/stripe",
     dropReply: () => {
