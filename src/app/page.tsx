@@ -161,6 +161,7 @@ export default function Home() {
           <nav className={styles.sectionNav} aria-label="Page sections">
             <a href="#how-it-works">How it works</a>
             <a href="#pricing">Pricing</a>
+            <a href="#contact">Contact</a>
           </nav>
           <nav className={styles.accountNav} aria-label="Account">
             <Link className={styles.login} href="/account/sign-in">
