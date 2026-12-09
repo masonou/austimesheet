@@ -292,7 +292,7 @@ export default function Home() {
           </div>
         </section>
         <section className={styles.contact} id="contact" aria-label="Contact Shiftbook">
-          <ContactPanel submitAction={submitPublicContact} />
+          <ContactPanel title="Have a question?" submitAction={submitPublicContact} />
         </section>
       </main>
 

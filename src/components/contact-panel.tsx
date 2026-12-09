@@ -35,15 +35,17 @@ export function ContactPanel({
   venueName,
   submitAction,
   sample = false,
+  title = "Have a question, problem, or feedback?",
 }: {
   identity?: ContactIdentity;
   venueName?: string;
   submitAction: ContactAction;
   sample?: boolean;
+  title?: string;
 }) {
   return (
     <div className={styles.stack}>
-      <h2 className={styles.hint}>Have a question, problem, or feedback?</h2>
+      <h2 className={styles.hint}>{title}</h2>
       <section className={"panel " + styles.card} aria-label="Support options">
         <a
           className={styles.whatsappButton}
