@@ -1,5 +1,6 @@
 import { verifyDemo } from "./demo-workflow.mjs";
 import { verifyRegistration } from "./registration-workflow.mjs";
+import { verifyLandingPricing } from "./landing-pricing-workflow.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -98,6 +99,7 @@ try {
   let admin = await tablet.newPage();
   const employee = await browser.newPage();
   let kiosk;
+  await verifyLandingPricing(browser, base);
   await verifyRegistration(admin, fixture, base);
   await verifyDemo(admin);
   await employee.goto(base + "/workspace");

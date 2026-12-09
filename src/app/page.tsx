@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { LandingPricing, PricingPanel } from "./landing-pricing";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -26,15 +28,6 @@ export const metadata: Metadata = {
 
 const registerPath = "/account/register";
 const demoPath = "/preview/admin";
-const annualSaving = venuePlan.monthly * 12 - venuePlan.yearly;
-const includedFeatures = [
-  "Unlimited employees",
-  "Unlimited kiosks",
-  "Employee dashboards",
-  "Timesheet management",
-  "Report exports",
-  "No setup fees",
-];
 
 function RegisterLink({ compact = false }: { compact?: boolean }) {
   return (
@@ -291,77 +284,9 @@ export default function Home() {
                 whichever way you pay.
               </p> */}
             </div>
-            <div className={styles.plan}>
-              <dl className={styles.rates}>
-                <div className={styles.rate}>
-                  <dt>Monthly</dt>
-                  <dd className={styles.rateAmount}>
-                    <strong>${venuePlan.monthly}</strong>
-                    <span>/ month</span>
-                  </dd>
-                  <dd className={styles.billingNote}>Billed monthly</dd>
-                  <dd>
-                    <Link
-                      className={styles.planLink}
-                      href={registerPath + "?plan=monthly"}
-                    >
-                      Choose monthly
-                    </Link>
-                  </dd>
-                </div>
-                <div className={`${styles.rate} ${styles.annualRate}`}>
-                  <dt>
-                    Annual{" "}
-                    <span className={styles.saving}>
-                      Save{" "}
-                      {Math.round(
-                        (annualSaving / (venuePlan.monthly * 12)) * 100,
-                      )}
-                      %
-                    </span>
-                  </dt>
-                  <dd className={styles.rateAmount}>
-                    <strong>${venuePlan.yearly / 12}</strong>
-                    <span>/ month</span>
-                  </dd>
-                  <dd className={styles.billingNote}>
-                    ${venuePlan.yearly} billed annually
-                  </dd>
-                  <dd>
-                    <Link
-                      className={styles.planLink}
-                      href={registerPath + "?plan=annual"}
-                    >
-                      Choose yearly
-                    </Link>
-                  </dd>
-                </div>
-              </dl>
-              <p className={styles.currency}>
-                All prices in AUD, per venue. Save ${annualSaving} a year with
-                annual billing.
-              </p>
-              <div className={styles.included}>
-                <h3>Everything you need. Included in both.</h3>
-                <ul className={styles.featureList}>
-                  {includedFeatures.map((feature) => (
-                    <li key={feature}>
-                      <Check size={18} strokeWidth={1.8} aria-hidden />
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className={styles.planAction}>
-                <Link className={styles.primaryButton} href={registerPath}>
-                  Get started
-                </Link>
-                <p>
-                  Create your account, choose your billing option and start
-                  using your venue after payment.
-                </p>
-              </div>
-            </div>
+            <Suspense fallback={<PricingPanel />}>
+              <LandingPricing />
+            </Suspense>
           </div>
         </section>
       </main>

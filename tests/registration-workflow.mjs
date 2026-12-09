@@ -70,8 +70,15 @@ export async function verifyRegistration(page, fixture, base) {
     const p = context ? await context.newPage() : page;
     const email = (entry ?? "generic") + "-owner@example.test";
     await p.goto(base);
-    await p.locator("#pricing").getByRole("link", {name:entry === "monthly" ? "Choose monthly" : entry === "annual" ? "Choose yearly" : "Register your venue"}).click();
+    if (entry) {
+      const pricing = p.locator("#pricing");
+      await pricing.getByRole("radio", {name: entry === "monthly" ? "Monthly" : /Annually/}).check();
+      await pricing.getByRole("button", {name:"Get started", exact:true}).click();
+    } else {
+      await p.locator("header").getByRole("link", {name:"Get started", exact:true}).click();
+    }
     await p.getByRole("heading",{name:"Create your account."}).waitFor();
+    assert.equal(await p.locator('input[type="hidden"][name="plan"]').inputValue(), entry ?? "");
     await assertCompactLayout(p);
     await p.getByLabel("Full name").fill("New Owner");
     await p.reload();
