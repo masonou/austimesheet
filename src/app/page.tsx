@@ -29,7 +29,7 @@ const includedFeatures = [
 function RegisterLink({ compact = false }: { compact?: boolean }) {
   return (
     <Link className={compact ? styles.navButton : styles.primaryButton} href={registerPath}>
-      {compact ? "Get started" : "Register your venue"} <ArrowRight size={17} aria-hidden />
+      Get started <ArrowRight size={17} aria-hidden />
     </Link>
   );
 }
@@ -215,7 +215,7 @@ export default function Home() {
                 </ul>
               </div>
               <div className={styles.planAction}>
-                <Link className={styles.primaryButton} href={registerPath}>Register your venue</Link>
+                <Link className={styles.primaryButton} href={registerPath}>Get started</Link>
                 <p>Create your account, choose your billing option and start using your venue after payment.</p>
               </div>
             </div>
