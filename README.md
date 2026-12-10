@@ -56,6 +56,8 @@ STRIPE_PORTAL_CONFIGURATION_ID=<portal-configuration-id>
 STRIPE_WEBHOOK_SECRET=<matching-webhook-signing-secret>
 ```
 
+Checkout failure recovery also requires [20261211000300_checkout_failure_recovery.sql](supabase/migrations/20261211000300_checkout_failure_recovery.sql) before deploying the updated application. It adds a service-only function to release a failed request’s checkout lease so the owner can retry immediately. Confirm that the configured Stripe Prices match the current $30/month and $270/year totals; older $20/month and $180/year Prices are rejected before reserving a lease. Keep existing Prices available for their existing subscriptions.
+
 ### Local webhook testing
 
 On this workstation, `stripe` resolves to the older `/usr/local/bin/stripe` (1.37.1). The newer CLI (1.55.20) is already installed at `~/.stripe/bin/stripe`. Use its full path; another global installation or update is not needed to run the listener.

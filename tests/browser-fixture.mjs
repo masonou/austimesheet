@@ -16,6 +16,7 @@ export async function browserFixture() {
   await db.exec(await readFile(new URL("../supabase/migrations/20261209000100_public_contact_email.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../supabase/migrations/20261211000100_auth_attempt_limits.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../supabase/migrations/20261211000200_venue_entitlement.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../supabase/migrations/20261211000300_checkout_failure_recovery.sql", import.meta.url), "utf8"));
   const harbour = (
     await db.query(
       "insert into organisations(name) values ('Harbour Pub') returning id",
@@ -123,6 +124,7 @@ export async function browserFixture() {
     owner_registration_account: [],
     pending_owner_id: ["address"],
     save_onboarding_customer: ["registration", "lease_key", "customer"],
+    release_onboarding_checkout: ["registration", "access_key", "lease_key"],
     begin_onboarding_checkout: ["actor", "venue", "source_key", "access_key", "billing", "lease_key", "zone"],
     begin_owner_registration: ["actor", "venue", "source_key", "access_key", "billing", "lease_key", "zone"],
     owner_venue_registrations: [],
@@ -203,6 +205,7 @@ export async function browserFixture() {
   }]));
   const stripeCustomers = new Map();
   const stripeSessions = new Map(), stripeSubscriptions = new Map(), stripeIdempotency = new Map(), portalRequests = [];
+  let checkoutFailures = 0;
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, "http://localhost").pathname;
     const send = (status, val) => {
@@ -232,6 +235,10 @@ export async function browserFixture() {
         if (resource.startsWith("/v1/prices/")) return send(200, stripePrices.get(resource.split("/").pop()));
         if (resource.startsWith("/v1/subscriptions/")) return send(200, stripeSubscriptions.get(resource.split("/").pop()));
         if (resource === "/v1/checkout/sessions" && req.method === "POST") {
+          if (checkoutFailures > 0) {
+            checkoutFailures--;
+            return send(400, { error: { type: "invalid_request_error", message: "Checkout fixture failure" } });
+          }
           const previous = stripeIdempotency.get(req.headers["idempotency-key"]);
           if (previous) return send(200, previous);
           const id = "cs_test_" + randomUUID().replaceAll("-", "");
@@ -595,6 +602,8 @@ export async function browserFixture() {
       await db.query("insert into kiosk_devices(organisation_id,name,activated_at,expires_at) values($1,'Setup kiosk',now(),now()+interval '30 days')",[org]);
     },
     stripeSessions: () => [...stripeSessions.values()],
+    setStripePriceAmount: (plan, amount) => { stripePrices.get("price_fixture_" + plan).unit_amount = amount; },
+    failNextCheckouts: count => { checkoutFailures = count; },
     portalRequests: () => portalRequests,
     sentOwnerEmails: () => sentOwnerEmails,
     setOwnerCodeLength: length => { ownerCodeLength = length; },

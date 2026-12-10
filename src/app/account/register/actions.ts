@@ -62,11 +62,15 @@ export async function submitVenueEnquiry(
     error: "We couldn’t open checkout. Please try again shortly. If you already paid, contact us before trying again.",
   };
   let checkoutUrl: string;
+  let stage = "configuration";
+  let releaseCheckout: (() => Promise<void>) | undefined;
   try {
     // Fail before creating a pending registration when payments are not configured.
     if (!process.env.STRIPE_WEBHOOK_SECRET) return unavailable;
     const stripe = stripeClient();
-    billingPriceId(plan);
+    // Reject stale/misconfigured prices before reserving a checkout lease.
+    stage = "validate_price";
+    validateBillingPrice(await stripe.prices.retrieve(billingPriceId(plan)), plan);
     const client = serviceClient();
     const access = createHmac("sha256", process.env.SUPABASE_SECRET_KEY!).update("owner-registration:" + account.id).digest("hex");
     const lease = randomUUID();
@@ -78,10 +82,11 @@ export async function submitVenueEnquiry(
     const digest = createHmac("sha256", process.env.SUPABASE_SECRET_KEY!)
       .update("venue-enquiry:" + (source || "shared"))
       .digest("hex");
+    stage = "begin_checkout";
     const { data, error } = await client.rpc("begin_onboarding_checkout", {
       actor: account.id, venue, source_key: digest, access_key: access, billing: plan, lease_key: lease, zone,
     });
-    if (error || !data) return unavailable;
+    if (error || !data) throw new Error("Could not reserve checkout.");
     if (data.error === "paid" && data.id) {
       const ready = await client.rpc("provision_paid_venue", { registration: data.id });
       if (!ready.error && typeof ready.data === "string") checkoutUrl = origin.origin + `/workspace/${ready.data}/admin?welcome=1`;
@@ -96,21 +101,30 @@ export async function submitVenueEnquiry(
         return { error: messages[data.error] ?? unavailable.error };
       }
       let registration = data as Registration;
+      releaseCheckout = async () => {
+        const released = await client.rpc("release_onboarding_checkout", {
+          registration: data.id, access_key: access, lease_key: lease,
+        });
+        if (released.error) throw new Error("Could not release checkout lease.");
+      };
       let customer: string | null = data.customer;
       const createSession = async (record: Registration) => {
         const id = billingPriceId(record.plan);
-        validateBillingPrice(await stripe.prices.retrieve(id), record.plan);
         if (!customer) {
+          stage = "create_customer";
           const created = await stripe.customers.create({ email: account.email, metadata: { registration_id: record.id } },
             { idempotencyKey: "shiftbook-customer:" + record.id });
+          stage = "save_customer";
           const saved = await client.rpc("save_onboarding_customer", { registration: record.id, lease_key: lease, customer: created.id });
           if (saved.error) throw new Error("Could not save checkout customer.");
           customer = created.id;
         }
+        stage = "create_session";
         return stripe.checkout.sessions.create(checkoutParameters(record, id, origin.origin, customer), {
           idempotencyKey: "shiftbook-registration:" + record.id + ":" + record.attempt_id,
         });
       };
+      stage = "retrieve_session";
       let session = registration.checkout_id
         ? await stripe.checkout.sessions.retrieve(registration.checkout_id)
         : await createSession(registration);
@@ -118,25 +132,40 @@ export async function submitVenueEnquiry(
         checkoutUrl = origin.origin + "/account/register/complete?session_id=" + encodeURIComponent(session.id);
       } else {
         if (session.status === "expired" || registration.plan !== plan) {
+          stage = "rotate_session";
           if (session.status === "open") await stripe.checkout.sessions.expire(session.id);
           const rotated = await client.rpc("rotate_venue_checkout", {
             registration: registration.id, access_key: access, lease_key: lease,
             previous_checkout: registration.checkout_id, billing: plan,
           });
-          if (rotated.error || !rotated.data) return unavailable;
+          if (rotated.error || !rotated.data) throw new Error("Could not rotate checkout.");
           registration = rotated.data as Registration;
           session = await createSession(registration);
         }
-        if (session.status !== "open" || !session.url || new URL(session.url).origin !== "https://checkout.stripe.com") return unavailable;
+        stage = "validate_session";
+        if (session.status !== "open" || !session.url || new URL(session.url).origin !== "https://checkout.stripe.com")
+          throw new Error("Checkout is unavailable.");
+        stage = "save_session";
         const saved = await client.rpc("finish_venue_checkout", {
           registration: registration.id, access_key: access, lease_key: lease, checkout: session.id,
         });
-        if (saved.error) return unavailable;
+        if (saved.error) throw new Error("Could not save checkout.");
         checkoutUrl = session.url;
       }
     }
   } catch {
+    // Never log provider exceptions: they can contain credentials, email or a
+    // private Checkout URL. The stage identifies which operation failed.
+    console.error("Venue checkout failed.", { stage });
     return unavailable;
+  } finally {
+    // finish_venue_checkout clears a successful lease. On any other exit,
+    // release only this request's lease so a retry can start immediately.
+    try {
+      await releaseCheckout?.();
+    } catch {
+      console.error("Could not release venue checkout lease.");
+    }
   }
   // Next redirects throw internally; keep this outside the failure handler.
   (await cookies()).delete({ name: venueCookie(account.id), path: "/account/register" });

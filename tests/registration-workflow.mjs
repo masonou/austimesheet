@@ -70,6 +70,7 @@ export async function verifyRegistration(page, fixture, base) {
     const p = context ? await context.newPage() : page;
     const email = (entry ?? "generic") + "-owner@example.test";
     await p.goto(base);
+    await p.waitForLoadState("networkidle");
     if (entry) {
       const pricing = p.locator("#pricing");
       await pricing.getByRole("radio", {name: entry === "monthly" ? "Monthly" : /Annually/}).check();
@@ -78,6 +79,7 @@ export async function verifyRegistration(page, fixture, base) {
       await p.locator("header").getByRole("link", {name:"Get started", exact:true}).click();
     }
     await p.getByRole("heading",{name:"Create your account."}).waitFor();
+    await p.waitForLoadState("networkidle");
     assert.equal(await p.locator('input[type="hidden"][name="plan"]').inputValue(), entry ?? "");
     await assertCompactLayout(p);
     await p.getByLabel("Full name").fill("New Owner");
@@ -195,6 +197,22 @@ export async function verifyRegistration(page, fixture, base) {
     await page.waitForURL("https://checkout.stripe.com/**");
     return fixture.stripeSessions().at(-1);
   };
+  // A stale configured price fails before a lease; provider failures after
+  // acquiring one release it. Both paths must allow an immediate retry.
+  const attemptFailure = async () => {
+    await page.getByRole("button", { name: "Continue to payment" }).click();
+    await page.getByRole("alert").filter({ hasText: "We couldn’t open checkout" }).waitFor();
+    await page.getByRole("button", { name: "Continue to payment" }).waitFor();
+    assert.equal(fixture.stripeSessions().length, 0);
+  };
+  fixture.setStripePriceAmount("annual", 18000);
+  await attemptFailure();
+  assert.equal(fixture.stripeCustomers().length, 0);
+  fixture.setStripePriceAmount("annual", 27000);
+  fixture.failNextCheckouts(2);
+  await attemptFailure();
+  await attemptFailure();
+  assert.equal(fixture.stripeCustomers().length, 1);
   const annual = await checkout();
   assert.equal(annual.amount_total,27000);
   assert.deepEqual(fixture.stripeCustomers(), [{ id: annual.customer, email: "annual-owner@example.test" }]);

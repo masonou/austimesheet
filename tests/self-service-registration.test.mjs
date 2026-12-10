@@ -115,3 +115,42 @@ test("owner checkout edits reuse the registration and customer, with no access b
     assert.deepEqual(await roleQuery(db,"authenticated",owner,"select * from organisation_memberships"),[]);
   } finally { await db.close(); }
 });
+
+test("failed checkout leases can be retried immediately without releasing another request or losing the customer", async () => {
+  const db = await testDatabase();
+  try {
+    for (const file of ["20261204000100_venue_billing.sql", "20261204000200_self_service_registration.sql",
+      "20261207000100_onboarding_checkout.sql", "20261211000300_checkout_failure_recovery.sql"])
+      await db.exec(await readFile(new URL("../supabase/migrations/" + file, import.meta.url), "utf8"));
+    const owner = randomUUID(), proof = "a".repeat(64), source = "b".repeat(64), lease = randomUUID();
+    await db.query("insert into auth.users(id,email,encrypted_password,email_confirmed_at) values($1,'retry@example.test','hash',now())", [owner]);
+    const service = (sql, args) => roleQuery(db, "service_role", null, sql, args);
+    const begin = async key => (await service("select public.begin_onboarding_checkout($1,'Retry Café',$2,$3,'annual',$4,'Australia/Brisbane') as r",
+      [owner, source, proof, key]))[0].r;
+    const release = (id, access, key) => service("select public.release_onboarding_checkout($1,$2,$3)", [id, access, key]);
+    const first = await begin(lease);
+    await service("select public.save_onboarding_customer($1,$2,'cus_retry')", [first.id, lease]);
+    for (const role of ["anon", "authenticated"])
+      await assert.rejects(roleQuery(db, role, owner, "select public.release_onboarding_checkout($1,$2,$3)", [first.id, proof, lease]), { code: "42501" });
+    await release(first.id, "c".repeat(64), lease);
+    await release(first.id, proof, randomUUID());
+    assert.equal((await begin(randomUUID())).error, "busy");
+    await release(first.id, proof, lease);
+    const nextLease = randomUUID();
+    const next = await begin(nextLease);
+    assert.equal(next.id, first.id);
+    assert.notEqual(next.attempt_id, first.attempt_id);
+    assert.equal(next.customer, "cus_retry");
+    assert.equal(next.checkout_id, null);
+    // A late finally from the first request cannot unlock the second one.
+    await release(first.id, proof, lease);
+    assert.equal((await begin(randomUUID())).error, "busy");
+    await service("select public.finish_venue_checkout($1,$2,$3,'cs_test_retry')", [next.id, proof, nextLease]);
+    await release(next.id, proof, nextLease);
+    const resumed = await begin(randomUUID());
+    assert.equal(resumed.checkout_id, "cs_test_retry");
+    assert.equal(resumed.customer, "cus_retry");
+    assert.equal(resumed.attempt_id, next.attempt_id);
+    assert.deepEqual(await roleQuery(db, "authenticated", owner, "select * from organisation_memberships"), []);
+  } finally { await db.close(); }
+});
