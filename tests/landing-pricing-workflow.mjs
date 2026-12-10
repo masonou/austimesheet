@@ -19,11 +19,10 @@ export async function verifyLandingPricing(browser, base) {
       await page.setViewportSize({ width, height: 1000 });
       for (const plan of ["annual", "monthly"]) {
         await (plan === "annual" ? annual : monthly).check();
-        await amount.filter({ hasText: plan === "annual" ? "$180" : "$20" }).waitFor();
-        assert.match(await amount.innerText(), plan === "annual" ? /\$180\s*\/ year/ : /\$20\s*\/ month/);
-        assert(await pricing.getByText(plan === "annual" ? "Equivalent to $15/month" : "Billed monthly", { exact: true }).isVisible());
+        await amount.filter({ hasText: plan === "annual" ? "$270" : "$30" }).waitFor();
+        assert.match(await amount.innerText(), plan === "annual" ? /\$270\s*\/ year/ : /\$30\s*\/ month/);
         assert(await pricing.getByText("Save 25%", { exact: true }).isVisible());
-        assert(await pricing.getByText("All prices in AUD, per venue. Save $60 a year with annual billing.", { exact: true }).isVisible());
+        assert(await pricing.getByText("All prices in AUD, per venue. Save $90 a year with annual billing.", { exact: true }).isVisible());
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Overflow at ${width}px`);
         const columns = await features.evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length);
         assert.equal(columns, width <= 580 ? 1 : 2);

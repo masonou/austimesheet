@@ -193,7 +193,7 @@ export async function browserFixture() {
   };
   let dropClockResponse = false;
   const stripePrices = new Map(["monthly", "annual"].map(plan => ["price_fixture_" + plan, {
-    id: "price_fixture_" + plan, object: "price", active: true, currency: "aud", unit_amount: plan === "monthly" ? 2000 : 18000,
+    id: "price_fixture_" + plan, object: "price", active: true, currency: "aud", unit_amount: plan === "monthly" ? 3000 : 27000,
     type: "recurring", tax_behavior: "inclusive", livemode: false, product: "prod_fixture",
     recurring: { interval: plan === "monthly" ? "month" : "year", interval_count: 1, usage_type: "licensed" },
   }]));

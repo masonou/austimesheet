@@ -125,9 +125,10 @@ export async function verifyRegistration(page, fixture, base) {
     const group = p.getByRole("group", {name:"Choose your billing"});
     const cards = group.locator("label");
     const monthlyCard = cards.filter({hasText:"Billed monthly"});
-    const yearlyCard = cards.filter({hasText:"Save $60 a year"});
+    const yearlyCard = cards.filter({hasText:"Save $90 a year"});
+    assert(await yearlyCard.getByText("Equivalent to $22.50/month",{exact:false}).isVisible());
     assert(await yearlyCard.getByText("Save 25%",{exact:true}).isVisible());
-    assert(!(await group.innerText()).includes("$240"));
+    assert(!(await group.innerText()).includes("$360"));
     if (entry === "annual") {
       const original = p.viewportSize();
       for (const width of [1280, 768, 390, 320]) {
@@ -147,12 +148,12 @@ export async function verifyRegistration(page, fixture, base) {
       const zone = await p.getByLabel("Venue timezone").inputValue();
       await monthlyCard.getByText("Billed monthly",{exact:true}).click();
       assert(await radios.nth(0).isChecked());
-      await p.getByText("$20 AUD billed monthly. Payment details on the next step.",{exact:true}).waitFor();
+      await p.getByText("$30 AUD billed monthly. Payment details on the next step.",{exact:true}).waitFor();
       assert(await yearlyCard.getByText("Save 25%",{exact:true}).isVisible());
       await radios.nth(0).focus();
       await p.keyboard.press("ArrowRight");
       assert(await radios.nth(1).isChecked());
-      await p.getByText("$180 AUD billed annually. Payment details on the next step.",{exact:true}).waitFor();
+      await p.getByText("$270 AUD billed annually. Payment details on the next step.",{exact:true}).waitFor();
       assert(await cards.nth(1).evaluate(node => getComputedStyle(node).outlineStyle !== "none"));
       assert.equal(await p.getByLabel("Venue name").inputValue(),"Selection draft");
       assert.equal(await p.getByLabel("Venue timezone").inputValue(),zone);
@@ -195,7 +196,7 @@ export async function verifyRegistration(page, fixture, base) {
     return fixture.stripeSessions().at(-1);
   };
   const annual = await checkout();
-  assert.equal(annual.amount_total,18000);
+  assert.equal(annual.amount_total,27000);
   assert.deepEqual(fixture.stripeCustomers(), [{ id: annual.customer, email: "annual-owner@example.test" }]);
   assert.equal(annual.customer_email, undefined);
   assert.equal(annual.request["subscription_data[trial_period_days]"],undefined);
@@ -208,7 +209,7 @@ export async function verifyRegistration(page, fixture, base) {
   await page.getByLabel("Venue name").fill("Sample Café");
   await page.getByRole("radio",{name:/Monthly/}).check();
   const monthly = await checkout();
-  assert.equal(monthly.amount_total,2000);
+  assert.equal(monthly.amount_total,3000);
   assert.equal(monthly.customer, annual.customer);
   assert.equal(fixture.stripeCustomers().length, 1);
   assert.equal(monthly.client_reference_id,annual.client_reference_id);

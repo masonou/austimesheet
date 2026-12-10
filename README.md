@@ -37,13 +37,13 @@ Sessions left open for 24 hours are flagged on Timesheets and Reports, including
 
 ## Paid venue registration and Stripe setup
 
-The landing page and registration form display AUD $20/month or $180 billed annually ($15/month), with no free trial. One subscription covers one venue with unlimited staff and kiosks. The four steps are Account → Verification → Venue → Payment. The owner enters their name, email and password, verifies a six-digit code in the same tab, reviews their venue and billing, then pays through Stripe. The business is not currently registered for Australian GST, so automatic tax collection is disabled; both advertised amounts are final. Prices in Stripe use inclusive tax behavior to preserve these totals if tax collection is configured in a future change. Do not enable tax collection without reviewing the business’s registration and pricing requirements.
+The landing page and registration form display AUD $30/month or $270 billed annually ($22.50/month, saving $90 or 25% a year), with no free trial. One subscription covers one venue with unlimited staff and kiosks. The four steps are Account → Verification → Venue → Payment. The owner enters their name, email and password, verifies a six-digit code in the same tab, reviews their venue and billing, then pays through Stripe. The business is not currently registered for Australian GST, so automatic tax collection is disabled; both advertised amounts are final. Prices in Stripe use inclusive tax behavior to preserve these totals if tax collection is configured in a future change. Do not enable tax collection without reviewing the business’s registration and pricing requirements.
 
 Before enabling checkout:
 
 1. Apply pending migrations in order through [the onboarding checkout migration](supabase/migrations/20261207000100_onboarding_checkout.sql) before deploying the app. This migration adds service-only functions for unconfirmed owner lookup, retrying an edited venue, and saving its Stripe customer under a checkout lease. Existing tables and historical registrations are retained. In Supabase Auth, keep email/password and email confirmation enabled and set **Email OTP Length** to **6**. Check the email OTP expiry and verification rate limit for your project. OTP length is a project-wide email setting. The existing server-side Resend integration delivers the native signup code using its verified sender. Supabase-hosted email templates, SMTP and public client signup are not required for this registration flow.
 2. Configure the server-only environment variables below. Keep sandbox and live credentials, Prices, portal configuration and webhook signing secrets in their matching environments. These variables must never have a `NEXT_PUBLIC_` prefix. Local `.env.local` is ignored by Git.
-3. In the same Stripe environment, create one **Shiftbook — one venue** product and two licensed recurring Prices: AUD 2,000 cents every month and AUD 18,000 cents every year, quantity one, with inclusive tax behavior. There are no trial days, discounts, added tax, usage charges or per-seat charges. The application checks the amount, currency, recurrence and tax behavior before opening checkout. Existing subscription prices must remain configured while those subscriptions are in use.
+3. In the same Stripe environment, create one **Shiftbook — one venue** product and two licensed recurring Prices: AUD 3,000 cents ($30) every month and AUD 27,000 cents ($270) every year, quantity one, with inclusive tax behavior. There are no trial days, discounts, added tax, usage charges or per-seat charges. The application checks the amount, currency, recurrence and tax behavior before opening checkout. Existing subscription prices must remain configured while those subscriptions are in use.
 4. Configure a Stripe customer portal that allows invoice history, payment-method updates and cancellation at the end of the billing period. Save its configuration ID. Billing-interval changes are not enabled in the initial portal configuration.
 5. After deploying the webhook route, create a webhook event destination for `https://www.shiftbook.com.au/api/stripe/webhook` in the matching Stripe environment. Use snapshot events with the SDK’s API version (`2026-11-18.endive`). Subscribe to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`. Save the destination’s signing secret as `STRIPE_WEBHOOK_SECRET`. Stripe signatures authenticate this one endpoint; all other write endpoints retain their exact-Origin checks. Checkout stays unavailable until a webhook secret is configured.
 
@@ -113,23 +113,59 @@ STRIPE_CLI=~/.stripe/bin/stripe node --env-file=.env.local tests/stripe-sandbox-
 STRIPE_TEST_PLAN=annual STRIPE_CLI=~/.stripe/bin/stripe node --env-file=.env.local tests/stripe-sandbox-checkout.mjs
 ```
 
-The first command tests monthly billing and the second tests yearly billing. The test starts its own local app and Stripe CLI listener, passes the listener’s signing secret privately to that app, and stops both when finished. Set `CHROME_PATH` if Chrome is installed elsewhere. It uses isolated Auth, email and database fixtures with real Stripe sandbox Checkout. It attempts a declined card, retries with a successful test card, checks the signed webhook and dashboard redirect, and cancels its test subscription. Sandbox transaction and customer history remain visible in Stripe.
+The first command tests monthly billing and the second tests yearly billing. The test starts its own local app and Stripe CLI listener, passes the listener’s signing secret privately to that app, and stops both when finished. Set `CHROME_PATH` if Chrome is installed elsewhere. It uses isolated Auth, email and database fixtures with real Stripe sandbox Checkout. It attempts a declined card, retries with a successful test card, checks the signed webhook and dashboard redirect, and cancels its test subscription. Sandbox transaction and customer history remain visible in Stripe. The sandbox Prices must also match the current $30 monthly / $270 annual amounts; older $20 / $180 sandbox Prices will fail validation.
 
 For manual browser testing against your development app, keep the local listener from the instructions above running for the duration of checkout and payment confirmation. Its forwarding port and signing secret must match the development app. Reaching the success URL keeps the user on payment confirmation until the signed webhook records an active subscription.
 
-Onboarding validation completed on 8 December 2026. All 68 automated tests, both browser suites, lint, TypeScript and the production build passed. The browser checks covered registration entries, existing account recovery, OTP configuration errors, incorrect and expired codes, resend limits, email correction, saved progress across devices, plan changes, payment cancellation, delayed and replayed webhooks, duplicate prevention, mobile layout, Australian timezones, employee authentication and tenant isolation. Real hosted Stripe sandbox payments passed for monthly AUD 20 and yearly AUD 180, including a declined card followed by a successful retry, an HTTP 200 signed webhook, one provisioned venue and the dashboard redirect. The test subscriptions were cancelled. These hosted payment runs used isolated Auth, email and database fixtures. Hosted Supabase and inbox delivery were outside those automated runs.
+Onboarding validation completed on 8 December 2026. All 68 automated tests, both browser suites, lint, TypeScript and the production build passed. The browser checks covered registration entries, existing account recovery, OTP configuration errors, incorrect and expired codes, resend limits, email correction, saved progress across devices, plan changes, payment cancellation, delayed and replayed webhooks, duplicate prevention, mobile layout, Australian timezones, employee authentication and tenant isolation. At the previous pricing, real hosted Stripe sandbox payments passed for monthly AUD 20 and yearly AUD 180, including a declined card followed by a successful retry, an HTTP 200 signed webhook, one provisioned venue and the dashboard redirect. The test subscriptions were cancelled. These hosted payment runs used isolated Auth, email and database fixtures. Hosted Supabase and inbox delivery were outside those automated runs.
 
 ### Switching from sandbox to live payments
 
-The application code supports either mode, but sandbox objects cannot be used with live keys. Activate the Stripe account for live payments and create or copy the venue product and two Prices into live mode. Configure the customer portal in live mode, then register the deployed HTTPS webhook endpoint there. Configure these five matching live values in the hosting environment and redeploy:
+The application code supports either mode. The live product was created separately from the sandbox; no sandbox import is needed. Use both Price IDs from that new live product. Stripe does not use the product ID (`prod_…`) as a checkout Price ID (`price_…`).
 
-- `STRIPE_SECRET_KEY`: the live server-side API key.
-- `STRIPE_MONTHLY_PRICE_ID`: the live AUD $20 monthly Price.
-- `STRIPE_ANNUAL_PRICE_ID`: the live AUD $180 annual Price.
-- `STRIPE_PORTAL_CONFIGURATION_ID`: the live customer portal configuration.
-- `STRIPE_WEBHOOK_SECRET`: the live destination’s signing secret, not the local listener secret.
+In the deployment provider (for example, Vercel → Project → Settings → Environment Variables), replace the existing sandbox values for the **Production** environment with these matching live values, then redeploy. Keep Preview and local development on sandbox values.
 
-Keep sandbox application data separate from production application data. Sandbox customers, subscriptions, payment records and test venues do not become live subscriptions when a key changes. Apply migrations in the production database and use the production app/kiosk origins and email sender configuration. The hosted-Checkout integration needs no publishable Stripe key. Verify the deployed owner-verification and payment flow before opening registration publicly.
+| Variable | Live value and where to find it |
+| --- | --- |
+| `STRIPE_SECRET_KEY` | Live server-side API key (`sk_live_…`) from [Stripe API keys](https://dashboard.stripe.com/apikeys). |
+| `STRIPE_MONTHLY_PRICE_ID` | `price_…` from the new live product's active AUD **$30 every month** Price. |
+| `STRIPE_ANNUAL_PRICE_ID` | `price_…` from the same live product's active AUD **$270 every year** Price. The variable is named `ANNUAL`, not `YEARLY`. |
+| `STRIPE_PORTAL_CONFIGURATION_ID` | `bpc_…` for the live [customer portal configuration](https://dashboard.stripe.com/settings/billing/portal). This is a configuration ID, not a portal URL. The variable is optional only when a suitable default live configuration has been saved; setting it explicitly is recommended. |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_…` from the live webhook destination described below, not the sandbox destination or local CLI listener. |
+
+```dotenv
+STRIPE_SECRET_KEY=sk_live_REPLACE_ME
+STRIPE_MONTHLY_PRICE_ID=price_REPLACE_WITH_LIVE_MONTHLY
+STRIPE_ANNUAL_PRICE_ID=price_REPLACE_WITH_LIVE_ANNUAL
+STRIPE_PORTAL_CONFIGURATION_ID=bpc_REPLACE_WITH_LIVE_CONFIGURATION
+STRIPE_WEBHOOK_SECRET=whsec_REPLACE_WITH_LIVE_ENDPOINT_SECRET
+```
+
+All five are server-only variables, without `NEXT_PUBLIC_`. This hosted-Checkout integration needs no Stripe publishable key, product ID variable or separate live-mode toggle. Existing Supabase, PIN encryption and email secrets do not change just because Stripe changes mode. Do not regenerate PIN secrets when switching Stripe accounts.
+
+Complete these live-account settings before accepting payments:
+
+1. Confirm both live Prices are active, in **AUD**, flat-rate licensed subscriptions billed every **1 month** / **1 year**, with **inclusive** tax behavior. This app rejects `exclusive` or `unspecified` tax behavior even when automatic tax is off. If a Price has the wrong immutable amount or billing interval, create a replacement Price and use its new ID. Keep automatic tax disabled to match the existing checkout behavior.
+2. Save a live customer portal configuration allowing invoice history, payment-method updates and cancellation **at the end of the billing period**. Leave subscription price, quantity and billing-interval changes disabled.
+3. In live mode, open [Workbench → Webhooks](https://dashboard.stripe.com/webhooks), create an event destination for **Your account**, choose **Snapshot** payloads with API version **`2026-11-18.endive`** (the installed Stripe SDK version), and set its URL to **`https://www.shiftbook.com.au/api/stripe/webhook`**. Subscribe to these seven events:
+
+   ```text
+   checkout.session.completed
+   checkout.session.async_payment_succeeded
+   customer.subscription.created
+   customer.subscription.updated
+   customer.subscription.deleted
+   invoice.paid
+   invoice.payment_failed
+   ```
+
+   Reveal that destination's signing secret and put it in `STRIPE_WEBHOOK_SECRET` in Production. Checkout stays unavailable until this secret is set. If using another deployed app domain, use its HTTPS origin in the webhook URL and configure `SHIFTBOOK_APP_ORIGIN` to match.
+4. Confirm the production origins are `SHIFTBOOK_APP_ORIGIN=https://www.shiftbook.com.au` and `SHIFTBOOK_KIOSK_ORIGIN=https://kiosk.shiftbook.com.au`, pending migrations are applied, and the production email sender is configured. Redeploy after setting the live Stripe values.
+5. Verify deployed account creation and email verification, then check that Checkout displays AUD $30 monthly or $270 annually. On the first authorized live purchase, confirm the payment webhook returns HTTP 200, exactly one venue is created, the dashboard opens and **Manage billing** works. Local fixture tests do not verify live account configuration or charge a live card.
+
+Keep sandbox application data separate from production application data. Sandbox customers, subscriptions, payment records and test venues do not become live subscriptions when a key changes. If the production database already contains sandbox registrations, use a fresh owner account for the live flow and review those records separately; changing Stripe keys does not replace their stored sandbox customer or Checkout IDs. Do not clear existing production data as part of a key change.
+
+See Stripe's [API keys](https://docs.stripe.com/keys), [webhook setup](https://docs.stripe.com/webhooks) and [portal configuration](https://docs.stripe.com/customer-management/configure-portal) documentation for the Dashboard setup.
 
 ## Phase 3C reporting
 

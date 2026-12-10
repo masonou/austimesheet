@@ -153,7 +153,7 @@ export function VenueEnquiry({
                       "Billed monthly"
                     ) : (
                       <>
-                        Equivalent to ${venuePlan.yearly / 12}/month
+                        Equivalent to ${(venuePlan.yearly / 12).toFixed(2)}/month
                         <br />
                         Save ${venuePlan.monthly * 12 - venuePlan.yearly} a year
                       </>
@@ -191,8 +191,8 @@ export function VenueEnquiry({
               aria-atomic="true"
             >
               {details.plan === "monthly"
-                ? "$20 AUD billed monthly. Payment details on the next step."
-                : "$180 AUD billed annually. Payment details on the next step."}
+                ? `$${venuePlan.monthly} AUD billed monthly. Payment details on the next step.`
+                : `$${venuePlan.yearly} AUD billed annually. Payment details on the next step.`}
             </p>
           )}
         </div>

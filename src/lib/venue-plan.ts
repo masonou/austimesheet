@@ -1,1 +1,1 @@
-export const venuePlan = { monthly: 20, yearly: 180 } as const;
+export const venuePlan = { monthly: 30, yearly: 270 } as const;

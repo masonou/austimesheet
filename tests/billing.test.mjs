@@ -7,7 +7,7 @@ import { checkoutParameters, paidCheckoutMatches, validateBillingPrice } from ".
 import { testDatabase, workplace, roleQuery } from "./kiosk-db.mjs";
 
 const registration = { id: randomUUID(), plan: "annual", contact_email: "owner@example.test", venue_name: "Test Café", checkout_id: "cs_test_example", attempt_id: randomUUID(), paid_at: null };
-const price = { id: "price_annual", active: true, currency: "aud", unit_amount: 18000, type: "recurring", recurring: { interval: "year", interval_count: 1, usage_type: "licensed" }, tax_behavior: "inclusive" };
+const price = { id: "price_annual", active: true, currency: "aud", unit_amount: 27000, type: "recurring", recurring: { interval: "year", interval_count: 1, usage_type: "licensed" }, tax_behavior: "inclusive" };
 
 test("checkout charges the fixed annual total immediately, without trial, tax additions, seat counts or currency conversion", () => {
   const params = checkoutParameters(registration, price.id, "https://www.shiftbook.com.au");
@@ -19,7 +19,7 @@ test("checkout charges the fixed annual total immediately, without trial, tax ad
   assert.equal(params.subscription_data.metadata.registration_id, registration.id);
   assert(params.success_url.startsWith("https://www.shiftbook.com.au/account/register/complete"));
   validateBillingPrice(price, "annual");
-  for (const change of [{ unit_amount: 1500 }, { currency: "usd" }, { tax_behavior: "exclusive" }, { active: false }, { recurring: { interval: "month", interval_count: 12 } }])
+  for (const change of [{ unit_amount: 18000 }, { unit_amount: 1500 }, { currency: "usd" }, { tax_behavior: "exclusive" }, { active: false }, { recurring: { interval: "month", interval_count: 12 } }])
     assert.throws(() => validateBillingPrice({ ...price, ...change }, "annual"));
   validateBillingPrice({ ...price, active: false }, "annual", false);
 });
@@ -27,11 +27,24 @@ test("checkout charges the fixed annual total immediately, without trial, tax ad
 test("payment confirmation requires a canonical paid session, the exact registration, price and total", () => {
   const session = { id: registration.checkout_id, mode: "subscription", client_reference_id: registration.id,
     metadata: { application: "shiftbook", registration_id: registration.id }, status: "complete", payment_status: "paid",
-    currency: "aud", amount_total: 18000, line_items: { data: [{ price, quantity: 1 }] } };
+    currency: "aud", amount_total: 27000, line_items: { data: [{ price, quantity: 1 }] } };
   assert(paidCheckoutMatches(session, registration, price.id));
   for (const change of [{ id: "cs_test_someone_else" }, { client_reference_id: randomUUID() }, { status: "open" }, { payment_status: "unpaid" },
-    { amount_total: 1500 }, { currency: "usd" }, { metadata: {} }, { line_items: { data: [{ price, quantity: 2 }] } }])
+    { amount_total: 18000 }, { amount_total: 1500 }, { currency: "usd" }, { metadata: {} }, { line_items: { data: [{ price, quantity: 2 }] } }])
     assert(!paidCheckoutMatches({ ...session, ...change }, registration, price.id));
+});
+
+test("monthly billing accepts AUD $30 and rejects the previous amount", () => {
+  const monthlyPrice = { ...price, id: "price_monthly", unit_amount: 3000,
+    recurring: { ...price.recurring, interval: "month" } };
+  validateBillingPrice(monthlyPrice, "monthly");
+  assert.throws(() => validateBillingPrice({ ...monthlyPrice, unit_amount: 2000 }, "monthly"));
+  const monthlyRegistration = { ...registration, plan: "monthly" };
+  const session = { id: registration.checkout_id, mode: "subscription", client_reference_id: registration.id,
+    metadata: { application: "shiftbook", registration_id: registration.id }, status: "complete", payment_status: "paid",
+    currency: "aud", amount_total: 3000, line_items: { data: [{ price: monthlyPrice, quantity: 1 }] } };
+  assert(paidCheckoutMatches(session, monthlyRegistration, monthlyPrice.id));
+  assert(!paidCheckoutMatches({ ...session, amount_total: 2000 }, monthlyRegistration, monthlyPrice.id));
 });
 
 test("Stripe signatures reject tampered bodies and wrong endpoint secrets", () => {
