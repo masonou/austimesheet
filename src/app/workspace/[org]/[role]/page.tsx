@@ -30,11 +30,15 @@ export default async function Dashboard({
   } = membership;
   const query = await searchParams;
   const base = "/workspace/" + route.org + "/" + role;
+  const access = await client.rpc("venue_writes_allowed", { org: route.org });
+  if (access.error) throw new Error("Could not check venue access.");
+  const billingPaused = access.data === false;
+  const shell = { name, role, base, billingPaused };
   if (query.view === "support" || query.view === "contact") {
     if (role !== "admin") notFound();
     const { data: { user }, error } = await client.auth.getUser();
     if (error || !user?.email) throw new Error("Account details unavailable. Please sign in again.");
-    return <WorkspaceShell {...{ name, role, base }} support>
+    return <WorkspaceShell {...shell} support>
       <ContactPanel venueName={name} identity={{
         name: typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : "",
         email: user.email,
@@ -52,7 +56,7 @@ export default async function Dashboard({
       if (!employee.data) notFound();
       accountName = employee.data.display_name;
     }
-    return <WorkspaceShell {...{ name, role, base }} account>
+    return <WorkspaceShell {...shell} account>
       <AccountSettings role={role} name={accountName} email={user.email ?? ""} pendingEmail={user.new_email}
         venueName={name} zone={zone} actions={{
           saveName: saveAccountName.bind(null, route.org, role),
@@ -77,7 +81,7 @@ export default async function Dashboard({
     if (error) throw new Error("Employee profile unavailable.");
     if (!profile) notFound();
     return (
-      <WorkspaceShell {...{ name, role, base }} directory>
+      <WorkspaceShell {...shell} directory>
         <EmployeeProfile key={profile.id} org={route.org} profile={profile} />
       </WorkspaceShell>
     );
@@ -95,7 +99,7 @@ export default async function Dashboard({
         .range(from, to),
     );
     return (
-      <WorkspaceShell {...{ name, role, base }} kiosks>
+      <WorkspaceShell {...shell} kiosks>
         <KioskAdmin
           kioskUrl={
             new URL(
@@ -118,12 +122,12 @@ export default async function Dashboard({
     role === "employee" ? userId : undefined,
   );
   return (
-    <WorkspaceShell {...{ name, role, base, directory }}>
+    <WorkspaceShell {...shell} directory={directory}>
       {directory ? (
         <StaffList staff={staff} org={route.org} />
       ) : (
         <TimesheetBoard
-          org={role === "admin" ? route.org : undefined}
+          org={role === "admin" && !billingPaused ? route.org : undefined}
           {...{ role, staff, sessions, week, zone, base, workingNow }}
           sessionId={typeof query.session === "string" ? query.session : undefined}
           asOf={new Date().getTime()}

@@ -1,6 +1,6 @@
 # Pre-launch security audit — 11 December 2026
 
-Reviewed commit: `f51354a` (`added stripe`). Production scope confirmed by the owner: `https://www.shiftbook.com.au` and `https://kiosk.shiftbook.com.au`.
+Reviewed commit: `f51354a` (`added stripe`). Production scope confirmed by the owner: `https://www.shiftbook.com.au` and `https://kiosk.shiftbook.com.au`. The findings below describe the original assessment. The implementation status is recorded at the end.
 
 ## Launch assessment
 
@@ -178,4 +178,13 @@ These require production configuration evidence or approved test accounts; none 
 5. Confirm separate preview/production data and secrets, restricted staff access and MFA for Vercel/Supabase/Stripe/email administration, database backup retention and a tested restore, private backup of both PIN keys, and a workable key-rotation plan. These hosted controls are not present in the repository.
 6. Establish alerts and ownership for authentication abuse, unexpected server errors, email delivery failures and webhook failures. Existing handlers suppress sensitive payloads appropriately, but a number of failures are silent or generic. Verify observability without logging passwords, tokens, PINs, or payroll content. Confirm the subscription review/enforcement responsibility from SEC-04.
 
-The next sign-off should record remediation of SEC-01 through SEC-03, the explicit SEC-04 policy decision, and evidence for the production checks above. SEC-05 and SEC-06 are follow-up hardening work with lower demonstrated exposure.
+## Launch fixes implemented locally
+
+- **SEC-01.** The server and proxy use the same HttpOnly cookie policy. HTTPS uses a Secure `__Host-` cookie and clears old host-only cookie chunks. Existing HTTPS sessions sign in again after rollout.
+- **SEC-02.** Both surfaces enforce a per-request nonce for scripts and block framing. Document rendering is dynamic so each response uses its own nonce. The policy allows inline styles used by UI components and the form destinations required by Stripe.
+- **SEC-03.** A service-only database limiter reserves password and owner OTP attempts before the app calls Supabase Auth. Password attempts share budgets across dashboard sign-in, registration fallback and kiosk authorisation. Existing hosted Auth limits still apply independently.
+- **SEC-04.** Database triggers block attendance, timesheet changes and kiosk activation when entitlement ends. The policy retains historical reads, exports, billing and device revocation, preserves manually managed venues, and grants seven days from the first `past_due` update. Scheduled cancellation ends access at the recorded end of the paid period. Stripe reporting a recovered subscription as active restores access.
+
+Deployment requires the two migrations listed in the [README](README.md) before the app update. Verify the four changes on both production hosts after rollout. SEC-05 and SEC-06 remain follow-up hardening work.
+
+Remediation checks passed locally: 78 automated tests, both browser suites, lint, TypeScript and a clean production build. A Chrome check against that build over local HTTPS verified CSP nonce rotation, framing headers, removal of legacy cookies, Secure and HttpOnly session cookies, and sign-in and sign-out.

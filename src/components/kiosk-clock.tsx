@@ -10,6 +10,7 @@ import {
 } from "@/app/kiosk/actions";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
+import { venueWritesPaused } from "@/lib/billing";
 
 type Connection = Awaited<ReturnType<typeof connectKiosk>>;
 type Result = Awaited<ReturnType<typeof clockWithPin>>;
@@ -30,10 +31,10 @@ export function KioskScreen() {
       setConnection((old) =>
         reply.status === "offline" && old?.status === "active" ? old : reply,
       );
-      if (reply.status === "active" || reply.status === "offline")
+      if (reply.status === "active" || reply.status === "billing-paused" || reply.status === "offline")
         timer = window.setTimeout(
           poll,
-          reply.status === "active" ? 60000 : 4000,
+          reply.status === "offline" ? 4000 : 60000,
         );
     }
     void poll();
@@ -45,6 +46,8 @@ export function KioskScreen() {
   if (connection?.status === "active") {
     return <Clock context={connection} />;
   }
+  if (connection?.status === "billing-paused")
+    return <p role="status">{venueWritesPaused} Contact your venue administrator.</p>;
   if (connection?.status === "setup")
     return <KioskAuthorisation mode="activate" reason={connection.reason} />;
   if (connection?.status === "mismatch")

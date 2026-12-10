@@ -12,6 +12,7 @@ export async function VenueBilling({ org, unavailable = false }: { org: string; 
     <h2 id="billing-title">Subscription &amp; billing</h2>
     <p className="account-setting-hint">{data.plan === "annual" ? "Annual billing" : "Monthly billing"} · {labels[data.status] ?? "Updating"}</p>
     {data.cancel_at_period_end && data.status !== "canceled" && <p className="account-notice">Your subscription is scheduled to end after the current billing period.</p>}
+    {data.status === "canceled" && <p className="account-setting-hint">To resume attendance for this venue, <a href={`/workspace/${org}/admin?view=support`}>contact support</a>.</p>}
     <form action={manageVenueBilling.bind(null, org)} style={{ marginTop: "1rem" }}>
       <Button type="submit">Manage billing</Button>
     </form>

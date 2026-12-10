@@ -1,12 +1,15 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { requestOrigin } from "@/lib/hosts";
 import { supabaseConfig } from "./config";
+import { sessionCookieOptions } from "./session-cookies";
 
 export async function serverClient() {
   const jar = await cookies();
   const { url, key } = supabaseConfig();
   return createServerClient(url, key, {
+    cookieOptions: sessionCookieOptions(requestOrigin(await headers(), "app")),
     global: {
       fetch: (url, init) => fetch(url, { ...init, cache: "no-store" }),
     },

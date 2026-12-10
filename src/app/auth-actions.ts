@@ -11,6 +11,7 @@ import { requestOrigin } from "@/lib/hosts";
 import { validAccountEmail } from "@/lib/account-settings";
 import { rememberSignup, forgetSignup, pendingSignup, pendingOwnerId } from "@/lib/pending-registration";
 import { passwordEmailConfig, sendPasswordResetEmail } from "@/lib/password-reset-email";
+import { authAttemptError } from "@/lib/auth-attempts";
 
 export async function signIn(_: string, form: FormData) {
   if (!(await sameOrigin())) return "Request unavailable.";
@@ -19,10 +20,12 @@ export async function signIn(_: string, form: FormData) {
   if (
     typeof email !== "string" ||
     typeof password !== "string" ||
-    !email.trim() ||
+    !validAccountEmail(email.trim()) ||
     !password
   )
     return "Enter your email and password.";
+  const limit = await authAttemptError("password", email);
+  if (limit) return limit;
   const client = await serverClient();
   const { error } = await client.auth.signInWithPassword({
     email: email.trim(),

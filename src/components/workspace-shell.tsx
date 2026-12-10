@@ -14,6 +14,7 @@ import {
 import type { Role } from "@/lib/workspace";
 import { signOut } from "@/app/auth-actions";
 import { Brand } from "./brand";
+import { venueWritesPaused } from "@/lib/billing";
 
 export function WorkspaceShell({
   children,
@@ -26,6 +27,7 @@ export function WorkspaceShell({
   reports = false,
   account = false,
   support = false,
+  billingPaused = false,
 }: {
   children: React.ReactNode;
   name: string;
@@ -37,6 +39,7 @@ export function WorkspaceShell({
   reports?: boolean;
   account?: boolean;
   support?: boolean;
+  billingPaused?: boolean;
 }) {
   return (
     <div className="workspace">
@@ -125,7 +128,13 @@ export function WorkspaceShell({
             </Link>
           )}
         </aside>
-        <main className="board">{children}</main>
+        <main className="board">
+          {billingPaused && <p className="account-notice" role="status">
+            {venueWritesPaused}{" "}
+            {role === "admin" && !account && <Link href={base + "?view=account"}>Open billing settings</Link>}
+          </p>}
+          {children}
+        </main>
       </div>
     </div>
   );

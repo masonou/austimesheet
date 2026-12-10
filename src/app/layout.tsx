@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,11 +11,13 @@ export const metadata: Metadata = {
   icons: { icon: "/shiftbook.svg" },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Next adds the proxy's per-request CSP nonce to its hydration scripts.
+  await connection();
   return (
     <html lang="en-AU">
       <body>{children}</body>

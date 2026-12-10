@@ -112,6 +112,7 @@ export type KioskContext = {
   zone: string;
   challenge: string;
   locked: boolean | null;
+  writesAllowed: boolean;
 };
 export async function currentKiosk(
   digest: string,

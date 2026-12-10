@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { venuePlan } from "./venue-plan.ts";
 
 export type BillingPlan = "monthly" | "annual";
+export const venueWritesPaused = "This venue’s subscription is inactive. Attendance and timesheet changes are paused.";
 export type Registration = {
   id: string;
   plan: BillingPlan;

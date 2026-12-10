@@ -14,6 +14,7 @@ import { serverClient } from "@/lib/supabase/server";
 import { validAccountEmail, validAccountName } from "@/lib/account-settings";
 import { ownerRegistrationAccount, sendOwnerVerification } from "@/lib/owner-registration";
 import { validateResetPassword } from "@/lib/reset-password-validation";
+import { authAttemptError } from "@/lib/auth-attempts";
 
 export type OwnerSignupState = { error?: string; message?: string };
 
@@ -73,6 +74,8 @@ export async function createOwner(_: OwnerSignupState, form: FormData): Promise<
     // signup code. Never confirm a password chosen by another registrant.
     let userId = data.user?.id;
     if (error) {
+      const limit = await authAttemptError("password", email);
+      if (limit) return { error: limit };
       const check = await (await serverClient()).auth.signInWithPassword({ email, password });
       if (check.error?.code === "email_not_confirmed") userId = await pendingOwnerId(email) ?? undefined;
       signedIn = !!check.data.session;
@@ -98,6 +101,8 @@ export async function verifyOwnerCode(_: OwnerSignupState, form: FormData): Prom
   if (!origin || !pending) return { error: "Reopen registration to continue." };
   const code = String(form.get("code") ?? "").trim();
   if (!/^\d{6}$/.test(code)) return { error: "Enter the six digits from your email." };
+  const limit = await authAttemptError("owner-otp", pending.email);
+  if (limit) return { error: limit };
   const invalid = "That code is incorrect or has expired. Check the latest email or request a new code.";
   if (await pendingOwnerId(pending.email) !== pending.userId) return { error: invalid };
   const { error, data } = await (await serverClient()).auth.verifyOtp({ email: pending.email, token: code, type: "signup" });

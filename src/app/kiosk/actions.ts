@@ -2,6 +2,9 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { supabaseConfig } from "@/lib/supabase/config";
+import { authAttemptError } from "@/lib/auth-attempts";
+import { validAccountEmail } from "@/lib/account-settings";
+import { venueWritesPaused } from "@/lib/billing";
 import {
   currentKiosk,
   deviceDigest,
@@ -32,6 +35,7 @@ type Connection =
       locked: boolean;
     }
   | { status: "setup"; reason: string }
+  | { status: "billing-paused" }
   | { status: "mismatch" }
   | { status: "offline" };
 type Recorded = {
@@ -65,6 +69,7 @@ export async function connectKiosk(): Promise<Connection> {
       if (data.status === "active") {
         if (data.org !== workplace.id) return { status: "mismatch" };
         await saveDevice(data.renewed ? successor : token);
+        if (data.writesAllowed === false) return { status: "billing-paused" };
         return {
           status: "active",
           name: data.name,
@@ -99,13 +104,15 @@ export async function authoriseKiosk(
   if (
     typeof email !== "string" ||
     typeof password !== "string" ||
-    !email.trim() ||
+    !validAccountEmail(email.trim()) ||
     !password ||
     typeof label !== "string" ||
     !label.trim() ||
     label.trim().length > 80
   )
     return { error: "Check your email, password and kiosk name." };
+  const limit = await authAttemptError("password", email);
+  if (limit) return { error: limit };
   const { url, key } = supabaseConfig();
   // Fresh password proof lives only in this request, never in the browser cookie jar.
   const proof = createClient(url, key, {
@@ -168,6 +175,7 @@ export async function authoriseKiosk(
       new_digest: tokenDigest(credential),
       old_digest: digest,
     });
+    if (reply.error?.message === venueWritesPaused) return { error: venueWritesPaused };
     if (reply.error) throw new Error();
     await saveDevice(credential);
     await clearKioskCookie(true);
@@ -198,6 +206,7 @@ export async function clockWithPin(
         status: "error",
         message: "Kiosk access has ended. Check the device registration.",
       };
+    if (context.writesAllowed === false) return { status: "error", message: venueWritesPaused };
     if (context.locked)
       return {
         status: "error",
@@ -211,6 +220,7 @@ export async function clockWithPin(
         pin_verifier: await pinVerifier(context.org, pin, pinKey()),
       })
       .retry(false);
+    if (error?.message === venueWritesPaused) return { status: "error", message: venueWritesPaused };
     if (error || !data) return { status: "uncertain" };
     if (data.status === "recorded")
       return {

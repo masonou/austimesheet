@@ -14,6 +14,8 @@ export async function browserFixture() {
   await db.exec(await readFile(new URL("../supabase/migrations/20261207000100_onboarding_checkout.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../supabase/migrations/20261208000100_venue_tutorial.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../supabase/migrations/20261209000100_public_contact_email.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../supabase/migrations/20261211000100_auth_attempt_limits.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../supabase/migrations/20261211000200_venue_entitlement.sql", import.meta.url), "utf8"));
   const harbour = (
     await db.query(
       "insert into organisations(name) values ('Harbour Pub') returning id",
@@ -115,6 +117,8 @@ export async function browserFixture() {
     };
   }
   const signatures = {
+    reserve_auth_attempt: ["kind", "source_key", "account_key"],
+    venue_writes_allowed: ["org"],
     reserve_owner_verification: ["address", "source_key"],
     owner_registration_account: [],
     pending_owner_id: ["address"],
