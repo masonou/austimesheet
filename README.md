@@ -4,6 +4,7 @@ A weekly timesheet workspace and shared attendance kiosk for Australian hospital
 
 ## Run locally
 
+(bla bla bla)
 Use Node.js 22.13 or newer and npm. From the repository root:
 
 ```sh
@@ -13,19 +14,19 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). Keep the existing `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local`. For attendance and PIN management, configure the three server-only secrets described below. To check Git protection, run `git check-ignore -v .env.local` and `git ls-files -- .env.local`. The first reports the ignore rule and the second should print nothing.
 
-| Route | What works |
-| --- | --- |
-| `/` | Public landing page with a demonstration, pricing information and a venue registration link. |
-| `/account/register` | Create an owner account, verify the emailed code, choose venue details and a plan, and continue to hosted Checkout. |
-| `/account/register/password` | Compatibility route for verified accounts from the earlier passwordless registration flow. |
-| `/account/register/complete` | Wait for webhook-confirmed activation and open the signed-in owner’s dashboard. |
-| `/api/stripe/webhook` | Signature-verified Stripe payment and subscription notifications. |
-| `/account/sign-in` | Email/password sign-in for staff and administrators. |
-| `/workspace` | Requires sign-in. Opens a sole membership directly, offers a choice for multiple memberships, or shows access instructions for an unassigned account. |
-| `/workspace/[org]/employee` | Real, read-only weekly sessions for the signed-in employee, with clock times, notes, review state and a weekly total. |
-| `/workspace/[org]/admin` | Workplace sessions, weekly navigation, employee filtering, a staff directory with PIN management, and kiosk status and revocation. |
+| Route                                 | What works                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                   | Public landing page with a demonstration, pricing information and a venue registration link.                                                                                                                                                                                                                                                                                 |
+| `/account/register`                   | Create an owner account, verify the emailed code, choose venue details and a plan, and continue to hosted Checkout.                                                                                                                                                                                                                                                          |
+| `/account/register/password`          | Compatibility route for verified accounts from the earlier passwordless registration flow.                                                                                                                                                                                                                                                                                   |
+| `/account/register/complete`          | Wait for webhook-confirmed activation and open the signed-in owner’s dashboard.                                                                                                                                                                                                                                                                                              |
+| `/api/stripe/webhook`                 | Signature-verified Stripe payment and subscription notifications.                                                                                                                                                                                                                                                                                                            |
+| `/account/sign-in`                    | Email/password sign-in for staff and administrators.                                                                                                                                                                                                                                                                                                                         |
+| `/workspace`                          | Requires sign-in. Opens a sole membership directly, offers a choice for multiple memberships, or shows access instructions for an unassigned account.                                                                                                                                                                                                                        |
+| `/workspace/[org]/employee`           | Real, read-only weekly sessions for the signed-in employee, with clock times, notes, review state and a weekly total.                                                                                                                                                                                                                                                        |
+| `/workspace/[org]/admin`              | Workplace sessions, weekly navigation, employee filtering, a staff directory with PIN management, and kiosk status and revocation.                                                                                                                                                                                                                                           |
 | `/preview/admin`, `/preview/employee` | Public, clearly labelled fictional data for Wattle Lane Café. Try the week of 16 November 2026, filter by Ruby for a split shift, or look at Sam’s Friday overnight shift. Visitors can edit shifts, manage employees, activate a kiosk and download reports. All demo changes live in tab memory and reset on refresh. The demo uses no Supabase credentials or migrations. |
-| Kiosk host `/[restaurant-slug]` | Restaurant-specific activation and employee PIN entry. Open the URL from Admin → Kiosks. |
+| Kiosk host `/[restaurant-slug]`       | Restaurant-specific activation and employee PIN entry. Open the URL from Admin → Kiosks.                                                                                                                                                                                                                                                                                     |
 
 The weekly window runs from local Monday midnight up to the following Monday. Each session shows its full elapsed duration using whole clock minutes: seconds and fractions are discarded from both clock-in and clock-out before calculating hours. For example, 07:00:59–13:30:59 counts as 07:00–13:30, or 6h 30m. This applies to existing records too. Weekly totals count only the portion of completed sessions inside that week, including over midnight and daylight-saving transitions. Open sessions appear as open and accrue no displayed total until closed.
 
@@ -86,7 +87,6 @@ The floating venue setup tutorial uses [the tutorial migration](supabase/migrati
 
 Completion is shared by the venue and retained after employees are archived or kiosks removed. Minimization and permanent dismissal are saved separately for each administrator and venue. Dismissing an incomplete tutorial requires confirmation. Completed tutorials remain available until dismissed, and dismissal is permanent for that account at that venue. The widget refreshes progress every five seconds while the page is visible, on returning to the browser, and on workspace navigation. It appears for self-service venues with a linked owner registration. Employee workspaces and sample previews use their existing layouts.
 
-
 As the database owner, inspect paid registrations whose automatic setup needs attention:
 
 ```sql
@@ -131,13 +131,13 @@ The application code supports either mode. The live product was created separate
 
 In the deployment provider (for example, Vercel → Project → Settings → Environment Variables), replace the existing sandbox values for the **Production** environment with these matching live values, then redeploy. Keep Preview and local development on sandbox values.
 
-| Variable | Live value and where to find it |
-| --- | --- |
-| `STRIPE_SECRET_KEY` | Live server-side API key (`sk_live_…`) from [Stripe API keys](https://dashboard.stripe.com/apikeys). |
-| `STRIPE_MONTHLY_PRICE_ID` | `price_…` from the new live product's active AUD **$30 every month** Price. |
-| `STRIPE_ANNUAL_PRICE_ID` | `price_…` from the same live product's active AUD **$270 every year** Price. The variable is named `ANNUAL`, not `YEARLY`. |
+| Variable                         | Live value and where to find it                                                                                                                                                                                                                                                          |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STRIPE_SECRET_KEY`              | Live server-side API key (`sk_live_…`) from [Stripe API keys](https://dashboard.stripe.com/apikeys).                                                                                                                                                                                     |
+| `STRIPE_MONTHLY_PRICE_ID`        | `price_…` from the new live product's active AUD **$30 every month** Price.                                                                                                                                                                                                              |
+| `STRIPE_ANNUAL_PRICE_ID`         | `price_…` from the same live product's active AUD **$270 every year** Price. The variable is named `ANNUAL`, not `YEARLY`.                                                                                                                                                               |
 | `STRIPE_PORTAL_CONFIGURATION_ID` | `bpc_…` for the live [customer portal configuration](https://dashboard.stripe.com/settings/billing/portal). This is a configuration ID, not a portal URL. The variable is optional only when a suitable default live configuration has been saved; setting it explicitly is recommended. |
-| `STRIPE_WEBHOOK_SECRET` | `whsec_…` from the live webhook destination described below, not the sandbox destination or local CLI listener. |
+| `STRIPE_WEBHOOK_SECRET`          | `whsec_…` from the live webhook destination described below, not the sandbox destination or local CLI listener.                                                                                                                                                                          |
 
 ```dotenv
 STRIPE_SECRET_KEY=sk_live_REPLACE_ME
@@ -166,6 +166,7 @@ Complete these live-account settings before accepting payments:
    ```
 
    Reveal that destination's signing secret and put it in `STRIPE_WEBHOOK_SECRET` in Production. Checkout stays unavailable until this secret is set. If using another deployed app domain, use its HTTPS origin in the webhook URL and configure `SHIFTBOOK_APP_ORIGIN` to match.
+
 4. Confirm the production origins are `SHIFTBOOK_APP_ORIGIN=https://www.shiftbook.com.au` and `SHIFTBOOK_KIOSK_ORIGIN=https://kiosk.shiftbook.com.au`, pending migrations are applied, and the production email sender is configured. Redeploy after setting the live Stripe values.
 5. Verify deployed account creation and email verification, then check that Checkout displays AUD $30 monthly or $270 annually. On the first authorized live purchase, confirm the payment webhook returns HTTP 200, exactly one venue is created, the dashboard opens and **Manage billing** works. Local fixture tests do not verify live account configuration or charge a live card.
 
@@ -245,13 +246,13 @@ New accounts receive an undisclosed random bootstrap password and an inactive em
 
 ### Audit of the withdrawn PIN-login draft
 
-| Previous statement or object | Effect and decision |
-| --- | --- |
-| `DROP FUNCTION` on `prepare_employee_invite`, `finish_employee_invite`, `employee_invite_details` and `accept_employee_invite` | Removed four APIs. Retiring their execution permissions is sufficient to stop outstanding Shiftbook invitations granting a membership. The revised file revokes those permissions and retains the functions and historical invitation rows. |
-| `DELETE FROM auth.one_time_tokens` for bound recipients, and `UPDATE auth.users` to clear `confirmation_token`, `recovery_token`, `confirmation_sent_at` and `recovery_sent_at` | Could invalidate an unrelated confirmation or recovery request for a recipient. Both statements were removed. Supabase-issued links follow their existing Auth expiry. |
-| New private tables `login_changes` and `login_limits` | Stored pending credential-change information and rate-limit buckets. Both had revoked client grants but neither enabled RLS. The revised file creates only `timesheet_private.dashboard_login_changes`, enables RLS in the same transaction, and revokes all table privileges from PUBLIC, anonymous, authenticated and service roles. It has zero client policies. Its owner accesses it through narrowly granted definer functions. |
-| Runtime deletes inside functions | The completed-change trigger deleted the consumed `login_changes` row. The form limiter deleted stale `login_limits` rows, and the password hook deleted an account's failure counter on successful verification. Other writes in those routines replaced pending operation details on retry, advanced or reset rate-limit counters and consumed short-lived sign-in permits. These were runtime operations. The revised code records completion on the single per-employee operation row and uses standard Supabase password authentication. |
-| PIN setter rename, grants, function replacements and triggers | The old draft renamed `set_employee_pin`, replaced the profile and `my_role` functions, added `employees.pin_login_since` and an index, and installed credential, membership and session triggers. At runtime it could overwrite PIN verifiers/envelopes, change credential revisions, and deny previously usable sessions through existing RLS policies. This revision keeps the installed PIN setter, role checks, memberships and policies. It updates the admin profile function to show dashboard status. |
+| Previous statement or object                                                                                                                                                    | Effect and decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DROP FUNCTION` on `prepare_employee_invite`, `finish_employee_invite`, `employee_invite_details` and `accept_employee_invite`                                                  | Removed four APIs. Retiring their execution permissions is sufficient to stop outstanding Shiftbook invitations granting a membership. The revised file revokes those permissions and retains the functions and historical invitation rows.                                                                                                                                                                                                                                                                                                   |
+| `DELETE FROM auth.one_time_tokens` for bound recipients, and `UPDATE auth.users` to clear `confirmation_token`, `recovery_token`, `confirmation_sent_at` and `recovery_sent_at` | Could invalidate an unrelated confirmation or recovery request for a recipient. Both statements were removed. Supabase-issued links follow their existing Auth expiry.                                                                                                                                                                                                                                                                                                                                                                        |
+| New private tables `login_changes` and `login_limits`                                                                                                                           | Stored pending credential-change information and rate-limit buckets. Both had revoked client grants but neither enabled RLS. The revised file creates only `timesheet_private.dashboard_login_changes`, enables RLS in the same transaction, and revokes all table privileges from PUBLIC, anonymous, authenticated and service roles. It has zero client policies. Its owner accesses it through narrowly granted definer functions.                                                                                                         |
+| Runtime deletes inside functions                                                                                                                                                | The completed-change trigger deleted the consumed `login_changes` row. The form limiter deleted stale `login_limits` rows, and the password hook deleted an account's failure counter on successful verification. Other writes in those routines replaced pending operation details on retry, advanced or reset rate-limit counters and consumed short-lived sign-in permits. These were runtime operations. The revised code records completion on the single per-employee operation row and uses standard Supabase password authentication. |
+| PIN setter rename, grants, function replacements and triggers                                                                                                                   | The old draft renamed `set_employee_pin`, replaced the profile and `my_role` functions, added `employees.pin_login_since` and an index, and installed credential, membership and session triggers. At runtime it could overwrite PIN verifiers/envelopes, change credential revisions, and deny previously usable sessions through existing RLS policies. This revision keeps the installed PIN setter, role checks, memberships and policies. It updates the admin profile function to show dashboard status.                                |
 
 Applying the revised migration performs no data backfill, account reset, token cleanup, deletion or policy replacement. Later, a successful explicit admin action can create an employee membership, link its employee row, update the login address, or replace the Supabase password. The operation table contains request metadata only. A conflicting or superseded operation rolls back inside the Auth transaction.
 
@@ -310,13 +311,13 @@ Both origins must have different hostnames. The server also accepts `www.shiftbo
 
 For this production domain rollout, redeploy the application and attach `kiosk.shiftbook.com.au` to the same Vercel production project with the DNS records Vercel specifies. Serve that hostname directly without redirecting it. The apex `shiftbook.com.au` can continue redirecting to `www.shiftbook.com.au`. No origin environment variable change is required: keep the existing `SHIFTBOOK_APP_ORIGIN` and `SHIFTBOOK_KIOSK_ORIGIN` values so existing Vercel links and devices continue working. A device moving to the public kiosk hostname needs activation there because its credential cookie is host-only; devices staying on the existing hostname keep their registration.
 
-| Variable | Value |
-| --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Existing project URL |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Existing project publishable key |
-| `SUPABASE_SECRET_KEY` | Existing server-only secret from the project's API Keys settings |
-| `SHIFTBOOK_PIN_PEPPER` | Existing server-only 64-character hex secret. Generate with `openssl rand -hex 32` only on a fresh installation. |
-| `SHIFTBOOK_PIN_ENCRYPTION_KEY` | Existing independent server-only 64-character hex key. If setting up PIN encryption for the first time, generate once with `openssl rand -hex 32` and back it up privately. |
+| Variable                               | Value                                                                                                                                                                       |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Existing project URL                                                                                                                                                        |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Existing project publishable key                                                                                                                                            |
+| `SUPABASE_SECRET_KEY`                  | Existing server-only secret from the project's API Keys settings                                                                                                            |
+| `SHIFTBOOK_PIN_PEPPER`                 | Existing server-only 64-character hex secret. Generate with `openssl rand -hex 32` only on a fresh installation.                                                            |
+| `SHIFTBOOK_PIN_ENCRYPTION_KEY`         | Existing independent server-only 64-character hex key. If setting up PIN encryption for the first time, generate once with `openssl rand -hex 32` and back it up privately. |
 
 Use the same secrets on every instance for this database. After the SQL and environment are ready, restart `npm run dev` or deploy the updated app, then refresh open kiosk pages.
 
@@ -380,14 +381,14 @@ Use your business’s IANA timezone, for example `Australia/Sydney`, `Australia/
 
 ## Database and access model
 
-| Table | Authenticated read access |
-| --- | --- |
-| `organisations` | Workplaces where the user has an effective, active membership. |
-| `organisation_memberships` | Own effective membership for employees. Administrators can read all membership rows in their workplace. |
-| `employees` | Own active staff profile for employees. Administrators can read the entire workplace directory, including archived staff and staff without personal logins. |
-| `kiosk_devices` | Workplace administrators only. Stores device metadata, activation, expiry and revocation timestamps. |
-| `work_sessions` | Own sessions for employees, all workplace sessions for administrators. Includes optional notes, clock-device references and review attribution. |
-| `timesheet_edit_history` | Workplace administrators only. Holds session changes, before/after values, administrator, timestamp and reason. |
+| Table                      | Authenticated read access                                                                                                                                   |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `organisations`            | Workplaces where the user has an effective, active membership.                                                                                              |
+| `organisation_memberships` | Own effective membership for employees. Administrators can read all membership rows in their workplace.                                                     |
+| `employees`                | Own active staff profile for employees. Administrators can read the entire workplace directory, including archived staff and staff without personal logins. |
+| `kiosk_devices`            | Workplace administrators only. Stores device metadata, activation, expiry and revocation timestamps.                                                        |
+| `work_sessions`            | Own sessions for employees, all workplace sessions for administrators. Includes optional notes, clock-device references and review attribution.             |
+| `timesheet_edit_history`   | Workplace administrators only. Holds session changes, before/after values, administrator, timestamp and reason.                                             |
 
 All six public tables have RLS enabled and authenticated users have SELECT-only table grants. The private `employee_pins` and `kiosk_credentials` tables have RLS and no client table grants. Administrator actions require an active workplace administrator session. Dashboard login changes additionally use the server-only Auth Admin API and recheck membership when Auth commits the write. Only the server's service role can execute the kiosk attendance, receipt and heartbeat RPCs. Those functions require the device digest and derive the organisation from its registration. SQL Editor runs with administrative privileges.
 
