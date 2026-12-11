@@ -51,7 +51,7 @@ export function WorkspaceShell({
               <span className="sample-tag">
                 <FlaskConical size={14} /> Demo · Refresh to reset
               </span>
-              <Link href="/account/sign-in">Sign in</Link>
+              <Link href="/">Go Back</Link>
             </>
           ) : (
             <>
