@@ -14,3 +14,8 @@ export function isLegacySessionCookie(name: string, supabaseUrl: string) {
   const identifier = name.replace(/\.\d+$/, "");
   return identifier === base || identifier === `${base}-code-verifier`;
 }
+
+export function isSessionCookie(name: string, supabaseUrl: string, origin: URL | null) {
+  const base = sessionCookieOptions(origin).name ?? `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`;
+  return name.replace(/\.\d+$/, "") === base;
+}

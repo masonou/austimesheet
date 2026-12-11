@@ -22,18 +22,18 @@ export async function GET(request: Request) {
   const token = query.get("token_hash");
   if (token && token.length <= 2048 && query.get("flow") === "venue-registration" && ["signup", "magiclink"].includes(query.get("type") ?? "") &&
     query.getAll("token_hash").length === 1 && query.getAll("type").length === 1 && query.getAll("flow").length === 1 && !code) {
-    const client = await serverClient();
+    const client = await serverClient({ remember: false });
     const { error } = await client.auth.verifyOtp({ token_hash: token, type: query.get("type") as "signup" | "magiclink" });
     target = error ? "/account/register?notice=verification-expired" : "/account/register";
   } else if (token && query.get("type") === "recovery" && query.getAll("token_hash").length === 1 && query.getAll("type").length === 1 && !code) {
-    const client = await serverClient();
+    const client = await serverClient({ remember: false });
     const { data, error } = await client.auth.verifyOtp({ token_hash: token, type: "recovery" });
     if (!error) {
       target = data.user && await markPasswordRecovery(client, data.user.id, origin, query.get("invitation"))
         ? "/account/reset-password" : "/account/sign-in?notice=reset-session-error";
     }
   } else if (code && query.getAll("code").length === 1 && !token) {
-    const client = await serverClient();
+    const client = await serverClient({ remember: false });
     const { data: exchanged, error } = await client.auth.exchangeCodeForSession(code);
     if (!error) {
       if (query.get("flow") === "recovery") {

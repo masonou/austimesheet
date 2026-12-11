@@ -49,6 +49,10 @@ export function LoginForm({ register = false }: { register?: boolean }) {
         </button>
       </div>
       <Link href="/account/forgot-password" className="forgot-password">Forgot password?</Link>
+      <label className="remember-sign-in" htmlFor="remember">
+        <input id="remember" name="remember" type="checkbox" />
+        <span>Keep me signed in on this device</span>
+      </label>
       {error && (
         <p className="error" role="alert">
           {error}

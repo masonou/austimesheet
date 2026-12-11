@@ -9,11 +9,13 @@ import { pathToFileURL } from "node:url";
 import { createServer } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright-core";
+import { combineChunks, createChunks } from "@supabase/ssr";
 import { browserFixture } from "./browser-fixture.mjs";
+import { createSessionPolicy, rememberedSessionSeconds, shortSessionSeconds } from "../src/lib/supabase/session-policy.ts";
 
 // Test Auth, tenant checks and the actual migrations without production credentials.
 const app = await mkdtemp(join(tmpdir(), "shiftbook-accounts-"));
-const fixture = await browserFixture();
+const fixture = await browserFixture({ sessionPadding: 600 });
 let next, browser;
 try {
   for (const name of ["src", "public", "package.json", "package-lock.json", "tsconfig.json", "next.config.ts", "node_modules"])
@@ -42,12 +44,69 @@ try {
   admin.setDefaultTimeout(20000);
   employee.setDefaultTimeout(20000);
   const accountPath = role => base + "/workspace/" + fixture.org + "/" + role + "?view=account";
-  async function login(page, email, password = fixture.password) {
+  async function login(page, email, password = fixture.password, remember = false) {
     await page.goto(base + "/account/sign-in");
+    const checkbox = page.getByRole("checkbox", { name: "Keep me signed in on this device" });
+    assert.equal(await checkbox.isChecked(), false);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (page === employee) await page.screenshot({ path: join(tmpdir(), "shiftbook-sign-in-mobile.png"), fullPage: true });
+    if (remember) await checkbox.check();
     await page.getByLabel("Work email").fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.waitForURL("**/workspace/**");
+  }
+  const authCookie = cookie => /-auth-token(?:\.\d+)?$/.test(cookie.name);
+  async function checkSession(page, remember) {
+    const context = page.context();
+    const original = await context.cookies(base);
+    const lifetime = original.find(cookie => cookie.name === "shiftbook-session");
+    const auth = original.filter(authCookie);
+    assert(lifetime?.httpOnly && auth.length);
+    for (const cookie of [lifetime, ...auth]) {
+      assert.equal(cookie.httpOnly, true);
+      if (remember) assert(Math.abs(cookie.expires - Date.now() / 1000 - rememberedSessionSeconds) < 10);
+      else assert.equal(cookie.expires, -1);
+    }
+    // Make the SDK refresh the stored session on the next request.
+    const authName = auth[0].name.replace(/\.\d+$/, "");
+    const combined = await combineChunks(authName, name => auth.find(cookie => cookie.name === name)?.value);
+    const stored = JSON.parse(Buffer.from(combined.slice(7), "base64url"));
+    stored.expires_at = Math.floor(Date.now() / 1000) - 60;
+    const encoded = "base64-" + Buffer.from(JSON.stringify(stored)).toString("base64url");
+    assert(auth.length > 1, "Cover real-world sessions split across multiple cookies");
+    await context.addCookies(createChunks(authName, encoded).map(chunk => ({ ...auth[0], ...chunk })));
+    const refreshBefore = fixture.refreshRequests();
+    await page.reload();
+    assert(fixture.refreshRequests() > refreshBefore);
+    assert(!page.url().includes("/account/sign-in"));
+    const refreshed = await context.cookies(base);
+    assert.equal(refreshed.find(cookie => cookie.name === lifetime.name).value, lifetime.value);
+    for (const cookie of refreshed.filter(authCookie)) {
+      if (remember) assert(Math.abs(cookie.expires - auth[0].expires) < 2, "Refresh must preserve the original expiry");
+      else assert.equal(cookie.expires, -1, "Refresh must preserve browser-session cookies");
+    }
+    // A fresh browser retains only cookies with a persistent expiry.
+    const restarted = await browser.newContext({ storageState: { cookies: refreshed.filter(cookie => cookie.expires !== -1), origins: [] } });
+    const restored = await restarted.newPage();
+    await restored.goto(base + "/workspace");
+    if (remember) assert(!restored.url().includes("/account/sign-in"));
+    else await restored.waitForURL(base + "/account/sign-in");
+    await restarted.close();
+    // Surviving auth cookies cannot bypass a missing, modified or expired policy.
+    for (const value of [null, lifetime.value + "x", createSessionPolicy(remember, fixture.env.SUPABASE_SECRET_KEY,
+      Date.now() - ((remember ? rememberedSessionSeconds : shortSessionSeconds) + 60) * 1000).ticket]) {
+      const invalid = await browser.newContext();
+      await invalid.addCookies(refreshed.filter(cookie => cookie.name !== lifetime.name));
+      if (value) await invalid.addCookies([{ ...lifetime, value, expires: -1 }]);
+      const denied = await invalid.newPage();
+      await denied.goto(base + "/workspace");
+      await denied.waitForURL(base + "/account/sign-in");
+      assert.equal((await invalid.cookies(base)).filter(cookie => authCookie(cookie) && cookie.value).length, 0,
+        `Rejected ${value === null ? "missing" : value === lifetime.value + "x" ? "tampered" : "expired"} policy must clear auth credentials`);
+      await invalid.close();
+    }
+    console.log(`PASS ${remember ? "remembered" : "browser"} session: cookie lifetime, refresh, browser restart and invalid policy rejection.`);
   }
   async function save(page, field, value, button, message) {
     await page.getByLabel(field, { exact: true }).fill(value);
@@ -73,7 +132,12 @@ try {
   await admin.locator("summary").filter({ hasText: "Employee preview · Alex Demo" }).waitFor();
   console.log("PASS demo: role-specific Account tabs, editable details and no real reset emails.");
 
-  await login(admin, fixture.adminEmail);
+  await login(admin, fixture.adminEmail, fixture.password, true);
+  await checkSession(admin, true);
+  await admin.getByRole("button", { name: "Sign out", exact: true }).click();
+  await admin.waitForURL(base + "/account/sign-in");
+  assert.equal((await admin.context().cookies(base)).filter(cookie => cookie.value && (authCookie(cookie) || cookie.name === "shiftbook-session")).length, 0);
+  await login(admin, fixture.adminEmail, fixture.password, true);
   await admin.getByRole("link", { name: "Account", exact: true }).click();
   await admin.getByRole("heading", { name: "Your details", exact: true }).waitFor();
   assert.equal(await admin.getByRole("link", { name: "Account", exact: true }).getAttribute("aria-current"), "page");
@@ -96,6 +160,7 @@ try {
   console.log("PASS Resend failures remain errors, and the cooldown prevents repeated sends.");
 
   await login(employee, fixture.email);
+  await checkSession(employee, false);
   await employee.getByRole("link", { name: "Account", exact: true }).click();
   await employee.getByRole("heading", { name: "Your details", exact: true }).waitFor();
   assert.equal(await employee.getByLabel("Venue name", { exact: true }).count(), 0);

@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseConfig } from "@/lib/supabase/config";
-import { isLegacySessionCookie, sessionCookieOptions } from "@/lib/supabase/session-cookies";
+import { isLegacySessionCookie, isSessionCookie, sessionCookieOptions } from "@/lib/supabase/session-cookies";
+import { readSessionPolicy, sessionPolicyName, sessionStorageOptions } from "@/lib/supabase/session-policy";
 
 import { requestOrigin, restaurantPath } from "@/lib/hosts";
 
@@ -82,6 +83,16 @@ export async function proxy(request: NextRequest) {
   }
   if (!refresh) return response;
   const { url, key } = supabaseConfig();
+  const policyName = sessionPolicyName(origin);
+  const policy = readSessionPolicy(request.cookies.get(policyName)?.value, process.env.SUPABASE_SECRET_KEY ?? "");
+  if (!policy) {
+    const stale = request.cookies.getAll().filter(({ name }) => name === policyName || isSessionCookie(name, url, origin));
+    for (const { name } of stale) request.cookies.delete(name);
+    const previous = response;
+    response = next();
+    for (const cookie of previous.cookies.getAll()) response.cookies.set(cookie);
+    for (const { name } of stale) response.cookies.set(name, "", sessionStorageOptions({ ...options, maxAge: 0 }, null));
+  }
   const client = createServerClient(url, key, {
     cookieOptions: options,
     cookies: {
@@ -93,7 +104,12 @@ export async function proxy(request: NextRequest) {
         for (const cookie of previous.cookies.getAll())
           response.cookies.set(cookie);
         for (const { name, value, options } of updates)
-          response.cookies.set(name, value, options);
+          response.cookies.set(name, value, sessionStorageOptions(options, policy));
+        const auth = updates.filter(({ name }) => isSessionCookie(name, url, origin));
+        if (auth.length && !auth.some(({ value }) => value)) {
+          request.cookies.delete(policyName);
+          response.cookies.set(policyName, "", sessionStorageOptions({ ...options, maxAge: 0 }, null));
+        }
         for (const [name, value] of Object.entries(headers))
           response.headers.set(name, value);
       },

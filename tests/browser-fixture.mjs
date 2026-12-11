@@ -6,7 +6,7 @@ import { validAccountEmail } from "../src/lib/account-settings.ts";
 
 // Local Auth/HTTP adapter for browser tests. All profile, registration, attendance
 // and RLS decisions go through the real migrations in an isolated database.
-export async function browserFixture() {
+export async function browserFixture({ sessionPadding = 0 } = {}) {
   const db = await testDatabase(),
     f = await workplace(db);
   await db.exec(await readFile(new URL("../supabase/migrations/20261204000100_venue_billing.sql", import.meta.url), "utf8"));
@@ -40,6 +40,8 @@ export async function browserFixture() {
     pepper = random(),
     password = random();
   const accounts = new Map();
+  const refreshTokens = new Map();
+  let refreshRequests = 0;
   const appMetadata = new Map();
   const metadata = new Map();
   const pendingEmails = new Map();
@@ -77,22 +79,22 @@ export async function browserFixture() {
       [address, id],
     );
   let emailRequests = 0;
-  async function issue(address, method = "password") {
+  async function issue(address, method = "password", previous) {
     const id = ids.get(address);
-    const session = randomUUID();
-    await db.query("insert into auth.sessions(id,user_id) values($1,$2)", [
+    const session = previous?.session_id ?? randomUUID();
+    if (!previous) await db.query("insert into auth.sessions(id,user_id) values($1,$2)", [
       session,
       id,
     ]);
     const user = {
       id,
       session_id: session,
-      amr: [{ method, timestamp: Math.floor(Date.now() / 1000) }],
+      amr: previous?.amr ?? [{ method, timestamp: Math.floor(Date.now() / 1000) }],
       aud: "authenticated",
       role: "authenticated",
       email: address,
       app_metadata: { provider: "email", providers: ["email"], ...appMetadata.get(id) },
-      user_metadata: metadata.get(id) ?? {},
+      user_metadata: { ...(metadata.get(id) ?? {}), ...(sessionPadding ? { fixture_padding: "x".repeat(sessionPadding) } : {}) },
       new_email: pendingEmails.get(id),
       created_at: new Date().toISOString(),
     };
@@ -109,9 +111,11 @@ export async function browserFixture() {
       "." +
       createHmac("sha256", pepper).update(body).digest("base64url");
     accounts.set(token, user);
+    const refresh = random();
+    refreshTokens.set(refresh, user);
     return {
       access_token: token,
-      refresh_token: random(),
+      refresh_token: refresh,
       expires_in: 3600,
       token_type: "bearer",
       user,
@@ -339,6 +343,14 @@ export async function browserFixture() {
         return send(200, await issue(address, "otp"));
       }
       if (path === "/auth/v1/token") {
+        if (new URL(req.url, "http://localhost").searchParams.get("grant_type") === "refresh_token") {
+          refreshRequests++;
+          const previous = refreshTokens.get(body.refresh_token);
+          if (!previous) return send(400, { code: "refresh_token_not_found", message: "Invalid refresh token" });
+          refreshTokens.delete(body.refresh_token);
+          const address = [...ids.keys()].find(email => ids.get(email) === previous.id);
+          return send(200, await issue(address, previous.amr[0].method, previous));
+        }
         if (new URL(req.url, "http://localhost").searchParams.get("grant_type") === "pkce") {
           const confirmation = confirmationCodes.get(body.auth_code);
           if (!confirmation || createHash("sha256").update(body.code_verifier ?? "").digest("base64url") !== confirmation.challenge)
@@ -462,6 +474,11 @@ export async function browserFixture() {
         const scope =
           new URL(req.url, "http://localhost").searchParams.get("scope") ??
           "global";
+        for (const [key, account] of refreshTokens) {
+          if (account.id === user?.id && (scope === "global" ||
+            (scope === "local" ? account.session_id === user.session_id : account.session_id !== user.session_id)))
+            refreshTokens.delete(key);
+        }
         if (scope === "local") accounts.delete(token);
         else
           for (const [key, account] of accounts) {
@@ -631,6 +648,7 @@ export async function browserFixture() {
       await db.query("insert into work_sessions(organisation_id,employee_id,started_at) values($1,$2,$3)", [f.org, employee, day + "T09:00:00+10:00"]);
     },
     emailRequests: () => emailRequests,
+    refreshRequests: () => refreshRequests,
     passwordResetLink: () => resetLink,
     emailChangeLink: () => emailLink,
     sentPasswordEmails: () => sentPasswordEmails,

@@ -76,7 +76,7 @@ export async function createOwner(_: OwnerSignupState, form: FormData): Promise<
     if (error) {
       const limit = await authAttemptError("password", email);
       if (limit) return { error: limit };
-      const check = await (await serverClient()).auth.signInWithPassword({ email, password });
+      const check = await (await serverClient({ remember: false })).auth.signInWithPassword({ email, password });
       if (check.error?.code === "email_not_confirmed") userId = await pendingOwnerId(email) ?? undefined;
       signedIn = !!check.data.session;
     }
@@ -105,7 +105,7 @@ export async function verifyOwnerCode(_: OwnerSignupState, form: FormData): Prom
   if (limit) return { error: limit };
   const invalid = "That code is incorrect or has expired. Check the latest email or request a new code.";
   if (await pendingOwnerId(pending.email) !== pending.userId) return { error: invalid };
-  const { error, data } = await (await serverClient()).auth.verifyOtp({ email: pending.email, token: code, type: "signup" });
+  const { error, data } = await (await serverClient({ remember: false })).auth.verifyOtp({ email: pending.email, token: code, type: "signup" });
   if (error || !data.session) return { error: error?.status === 429 ? "Too many attempts. Wait a moment before trying again."
     : invalid };
   await forgetSignup();

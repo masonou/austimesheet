@@ -26,7 +26,7 @@ export async function signIn(_: string, form: FormData) {
     return "Enter your email and password.";
   const limit = await authAttemptError("password", email);
   if (limit) return limit;
-  const client = await serverClient();
+  const client = await serverClient({ remember: form.get("remember") === "on" });
   const { error } = await client.auth.signInWithPassword({
     email: email.trim(),
     password,
