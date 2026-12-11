@@ -1,6 +1,6 @@
 type Surface = "app" | "kiosk";
 
-const productionOrigins = {
+export const productionOrigins = {
   app: "https://www.shiftbook.com.au",
   kiosk: "https://kiosk.shiftbook.com.au",
 };

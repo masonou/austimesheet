@@ -2,6 +2,14 @@
 
 A weekly timesheet workspace and shared attendance kiosk for Australian hospitality teams. The app uses Next.js App Router, TypeScript, Tailwind CSS v4, locally owned shadcn/ui primitives and Supabase Auth/Postgres.
 
+## Search indexing
+
+The public sitemap is served at `https://www.shiftbook.com.au/sitemap.xml` and is
+advertised in `/robots.txt`. It contains the canonical public homepage only;
+account, workspace, API and demo routes are excluded. Add future public marketing
+pages to `src/app/sitemap.ts`. After deploying, submit the sitemap URL in Google
+Search Console → Sitemaps.
+
 ## Run locally
 
 (bla bla bla)

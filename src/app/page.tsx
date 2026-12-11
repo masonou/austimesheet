@@ -20,12 +20,14 @@ import { Brand } from "@/components/brand";
 import { ContactPanel } from "@/components/contact-panel";
 import { submitPublicContact } from "./contact-actions";
 import { venuePlan } from "@/lib/venue-plan";
+import { productionOrigins } from "@/lib/hosts";
 import styles from "./landing.module.css";
 
 export const metadata: Metadata = {
   title: "Timesheets for Australian hospitality venues",
   description:
     "Clock staff in on a shared tablet, review weekly timesheets and export hours for payroll. See Shiftbook pricing and register your venue.",
+  alternates: { canonical: `${productionOrigins.app}/` },
 };
 
 const registerPath = "/account/register";
