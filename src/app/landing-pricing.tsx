@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check } from "lucide-react";
+import { Check, CirclePlay } from "lucide-react";
 import { isBillingPlan, type BillingPlan } from "@/lib/billing";
 import { venuePlan } from "@/lib/venue-plan";
 import styles from "./landing.module.css";
@@ -86,6 +87,9 @@ export function PricingPanel({
         <button className={styles.primaryButton} type="submit">
           Get started
         </button>
+        <Link className={styles.demoButton} href="/preview/admin">
+          <CirclePlay size={19} strokeWidth={1.65} aria-hidden /> Try the demo
+        </Link>
         <p className={styles.currency}>
           All prices in AUD, per venue. Save ${annualSaving} a year with annual
           billing.

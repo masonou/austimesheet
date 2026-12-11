@@ -310,6 +310,7 @@
 .featureList svg { flex-shrink: 0; margin-top: 0.16rem; color: #537155; }
 .planAction { border-top: 1px solid var(--line); padding-top: 1.15rem; margin-top: 1.25rem; }
 .planAction .primaryButton { width: 100%; font-size: 1rem; border: 0; cursor: pointer; }
+.planAction .demoButton { width: 100%; margin-top: 0.75rem; }
 .planAction .primaryButton:hover { background: #2c5545; }
 .planAction .primaryButton:focus-visible { outline: 3px solid #83983d; outline-offset: 5px; }
 .planAction p { font-size: 0.875rem; margin-top: 0.75rem; }
