@@ -18,11 +18,32 @@ export type Registration = {
 export const billingAmounts = { monthly: venuePlan.monthly * 100, annual: venuePlan.yearly * 100 } as const;
 export const isBillingPlan = (value: unknown): value is BillingPlan => value === "monthly" || value === "annual";
 
+export class BillingPriceValidationError extends Error {
+  readonly issues: string[];
+
+  constructor(issues: string[]) {
+    super("Stripe price does not match the advertised venue plan.");
+    this.name = "BillingPriceValidationError";
+    this.issues = issues;
+  }
+}
+
 export function validateBillingPrice(price: Stripe.Price, plan: BillingPlan, requireActive = true) {
-  if ((requireActive && !price.active) || price.currency !== "aud" || price.unit_amount !== billingAmounts[plan] ||
-    price.type !== "recurring" || price.recurring?.interval !== (plan === "monthly" ? "month" : "year") ||
-    price.recurring.interval_count !== 1 || price.recurring.usage_type !== "licensed" ||
-    price.tax_behavior !== "inclusive") throw new Error("Stripe price does not match the advertised venue plan.");
+  const issues: string[] = [];
+  if (requireActive && !price.active) issues.push("inactive");
+  if (price.currency !== "aud") issues.push("currency");
+  if (price.unit_amount !== billingAmounts[plan]) issues.push("amount");
+  if (price.type !== "recurring") issues.push("type");
+  if (price.recurring?.interval !== (plan === "monthly" ? "month" : "year")) issues.push("interval");
+  if (price.recurring?.interval_count !== 1) issues.push("interval_count");
+  if (price.recurring?.usage_type !== "licensed") issues.push("usage_type");
+  // Tax behaviour only matters when tax is collected. This checkout disables
+  // automatic tax and supplies no manual tax rates, so all behaviours are valid.
+  if (issues.length) throw new BillingPriceValidationError(issues);
+}
+
+export function checkoutTotalMatches(session: Pick<Stripe.Checkout.Session, "mode" | "currency" | "amount_total">, plan: BillingPlan) {
+  return session.mode === "subscription" && session.currency === "aud" && session.amount_total === billingAmounts[plan];
 }
 
 export function checkoutParameters(registration: Registration, priceId: string, origin: string, customer?: string | null): Stripe.Checkout.SessionCreateParams {
@@ -45,11 +66,10 @@ export function checkoutParameters(registration: Registration, priceId: string, 
 
 export function paidCheckoutMatches(session: Stripe.Checkout.Session, registration: Registration, priceId: string) {
   const items = session.line_items?.data;
-  return session.id === registration.checkout_id && session.mode === "subscription" &&
+  return session.id === registration.checkout_id && checkoutTotalMatches(session, registration.plan) &&
     session.client_reference_id === registration.id && session.metadata?.application === "shiftbook" &&
     session.metadata.registration_id === registration.id && session.status === "complete" &&
-    session.payment_status === "paid" && session.currency === "aud" &&
-    session.amount_total === billingAmounts[registration.plan] && items?.length === 1 &&
+    session.payment_status === "paid" && items?.length === 1 &&
     items[0].price?.id === priceId && items[0].quantity === 1;
 }
 

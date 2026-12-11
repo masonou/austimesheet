@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import Stripe from "stripe";
-import { checkoutParameters, paidCheckoutMatches, validateBillingPrice } from "../src/lib/billing.ts";
+import { BillingPriceValidationError, checkoutParameters, checkoutTotalMatches, paidCheckoutMatches, validateBillingPrice } from "../src/lib/billing.ts";
 import { testDatabase, workplace, roleQuery } from "./kiosk-db.mjs";
 
 const registration = { id: randomUUID(), plan: "annual", contact_email: "owner@example.test", venue_name: "Test Café", checkout_id: "cs_test_example", attempt_id: randomUUID(), paid_at: null };
@@ -19,7 +19,7 @@ test("checkout charges the fixed annual total immediately, without trial, tax ad
   assert.equal(params.subscription_data.metadata.registration_id, registration.id);
   assert(params.success_url.startsWith("https://www.shiftbook.com.au/account/register/complete"));
   validateBillingPrice(price, "annual");
-  for (const change of [{ unit_amount: 18000 }, { unit_amount: 1500 }, { currency: "usd" }, { tax_behavior: "exclusive" }, { active: false }, { recurring: { interval: "month", interval_count: 12 } }])
+  for (const change of [{ unit_amount: 18000 }, { unit_amount: 1500 }, { currency: "usd" }, { active: false }, { recurring: { interval: "month", interval_count: 12 } }])
     assert.throws(() => validateBillingPrice({ ...price, ...change }, "annual"));
   validateBillingPrice({ ...price, active: false }, "annual", false);
 });
@@ -45,6 +45,33 @@ test("monthly billing accepts AUD $30 and rejects the previous amount", () => {
     currency: "aud", amount_total: 3000, line_items: { data: [{ price: monthlyPrice, quantity: 1 }] } };
   assert(paidCheckoutMatches(session, monthlyRegistration, monthlyPrice.id));
   assert(!paidCheckoutMatches({ ...session, amount_total: 2000 }, monthlyRegistration, monthlyPrice.id));
+});
+
+test("price validation identifies configuration mismatches without exposing the price object", () => {
+  assert.throws(() => validateBillingPrice({ ...price, unit_amount: 18000, currency: "usd" }, "annual"), error => {
+    assert(error instanceof BillingPriceValidationError);
+    assert.deepEqual(error.issues, ["currency", "amount"]);
+    assert.equal(error.price, undefined);
+    return true;
+  });
+});
+
+test("no-tax checkout accepts every price tax behaviour and requires the exact advertised total before payment", () => {
+  for (const plan of ["monthly", "annual"]) {
+    const amount = plan === "monthly" ? 3000 : 27000;
+    for (const tax_behavior of ["inclusive", "exclusive", "unspecified"]) {
+      validateBillingPrice({ ...price, unit_amount: amount, tax_behavior,
+        recurring: { ...price.recurring, interval: plan === "monthly" ? "month" : "year" } }, plan);
+    }
+    const session = { mode: "subscription", currency: "aud", amount_total: amount };
+    assert(checkoutTotalMatches(session, plan));
+    for (const change of [{ amount_total: amount * 1.1 }, { amount_total: null }, { amount_total: amount - 1 }, { currency: "usd" }, { mode: "payment" }])
+      assert(!checkoutTotalMatches({ ...session, ...change }, plan));
+    const params = checkoutParameters({ ...registration, plan }, price.id, "https://www.shiftbook.com.au");
+    assert.deepEqual(params.automatic_tax, { enabled: false });
+    assert.equal(params.subscription_data.default_tax_rates, undefined);
+    assert(params.line_items.every(item => item.tax_rates === undefined && item.dynamic_tax_rates === undefined));
+  }
 });
 
 test("Stripe signatures reject tampered bodies and wrong endpoint secrets", () => {

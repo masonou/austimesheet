@@ -200,7 +200,8 @@ export async function browserFixture() {
   let dropClockResponse = false;
   const stripePrices = new Map(["monthly", "annual"].map(plan => ["price_fixture_" + plan, {
     id: "price_fixture_" + plan, object: "price", active: true, currency: "aud", unit_amount: plan === "monthly" ? 3000 : 27000,
-    type: "recurring", tax_behavior: "inclusive", livemode: false, product: "prod_fixture",
+    // Neither price opts into inclusive tax; checkout must still open with tax off.
+    type: "recurring", tax_behavior: plan === "monthly" ? "exclusive" : "unspecified", livemode: false, product: "prod_fixture",
     recurring: { interval: plan === "monthly" ? "month" : "year", interval_count: 1, usage_type: "licensed" },
   }]));
   const stripeCustomers = new Map();

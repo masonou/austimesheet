@@ -1,6 +1,7 @@
 "use server";
 
 import { createHmac, randomUUID } from "node:crypto";
+import Stripe from "stripe";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requestOrigin } from "@/lib/hosts";
@@ -9,7 +10,7 @@ import { ownerRegistrationAccount } from "@/lib/owner-registration";
 import { serverClient } from "@/lib/supabase/server";
 import { entryCookie, readDraft, venueCookie } from "@/lib/registration-draft";
 import { validVenueTimezone } from "@/lib/venue-registration";
-import { checkoutParameters, isBillingPlan, validateBillingPrice, type Registration } from "@/lib/billing";
+import { BillingPriceValidationError, checkoutParameters, checkoutTotalMatches, isBillingPlan, validateBillingPrice, type Registration } from "@/lib/billing";
 import { billingPriceId, stripeClient } from "@/lib/stripe";
 
 export type EnquiryState = {
@@ -66,11 +67,17 @@ export async function submitVenueEnquiry(
   let releaseCheckout: (() => Promise<void>) | undefined;
   try {
     // Fail before creating a pending registration when payments are not configured.
-    if (!process.env.STRIPE_WEBHOOK_SECRET) return unavailable;
+    stage = "webhook_configuration";
+    if (!process.env.STRIPE_WEBHOOK_SECRET) throw new Error("Stripe webhook is not configured.");
+    stage = "stripe_configuration";
     const stripe = stripeClient();
     // Reject stale/misconfigured prices before reserving a checkout lease.
+    stage = "price_configuration";
+    const priceId = billingPriceId(plan);
+    stage = "retrieve_price";
+    const price = await stripe.prices.retrieve(priceId);
     stage = "validate_price";
-    validateBillingPrice(await stripe.prices.retrieve(billingPriceId(plan)), plan);
+    validateBillingPrice(price, plan);
     const client = serviceClient();
     const access = createHmac("sha256", process.env.SUPABASE_SECRET_KEY!).update("owner-registration:" + account.id).digest("hex");
     const lease = randomUUID();
@@ -143,7 +150,7 @@ export async function submitVenueEnquiry(
           session = await createSession(registration);
         }
         stage = "validate_session";
-        if (session.status !== "open" || !session.url || new URL(session.url).origin !== "https://checkout.stripe.com")
+        if (session.status !== "open" || !checkoutTotalMatches(session, plan) || !session.url || new URL(session.url).origin !== "https://checkout.stripe.com")
           throw new Error("Checkout is unavailable.");
         stage = "save_session";
         const saved = await client.rpc("finish_venue_checkout", {
@@ -153,10 +160,16 @@ export async function submitVenueEnquiry(
         checkoutUrl = session.url;
       }
     }
-  } catch {
+  } catch (error) {
     // Never log provider exceptions: they can contain credentials, email or a
-    // private Checkout URL. The stage identifies which operation failed.
-    console.error("Venue checkout failed.", { stage });
+    // private Checkout URL. Log only validation issue names and Stripe's
+    // diagnostic identifiers; never its message, body, headers or raw object.
+    const details = error instanceof BillingPriceValidationError ? { price_issues: error.issues }
+      : error instanceof Stripe.errors.StripeError ? {
+        stripe_type: error.type, stripe_code: error.code,
+        stripe_param: error.param, stripe_request_id: error.requestId,
+      } : {};
+    console.error("Venue checkout failed.", { stage, ...details });
     return unavailable;
   } finally {
     // finish_venue_checkout clears a successful lease. On any other exit,
