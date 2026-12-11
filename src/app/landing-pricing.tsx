@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, CirclePlay } from "lucide-react";
+import { ArrowRight, Check, CirclePlay } from "lucide-react";
 import { isBillingPlan, type BillingPlan } from "@/lib/billing";
 import { venuePlan } from "@/lib/venue-plan";
 import styles from "./landing.module.css";
@@ -85,7 +85,7 @@ export function PricingPanel({
       </div>
       <div className={styles.planAction}>
         <button className={styles.primaryButton} type="submit">
-          Get started
+          Get started <ArrowRight size={17} aria-hidden />
         </button>
         <Link className={styles.demoButton} href="/preview/admin">
           <CirclePlay size={19} strokeWidth={1.65} aria-hidden /> Try the demo
