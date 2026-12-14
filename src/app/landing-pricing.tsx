@@ -84,10 +84,20 @@ export function PricingPanel({
         </ul>
       </div>
       <div className={styles.planAction}>
-        <button className={styles.primaryButton} type="submit">
+        <button
+          className={styles.primaryButton}
+          type="submit"
+          data-cta-event="get_started_clicked"
+          data-cta-location="pricing"
+        >
           Get started <ArrowRight size={17} aria-hidden />
         </button>
-        <Link className={styles.demoButton} href="/preview/admin">
+        <Link
+          className={styles.demoButton}
+          href="/preview/admin"
+          data-cta-event="demo_clicked"
+          data-cta-location="pricing"
+        >
           <CirclePlay size={19} strokeWidth={1.65} aria-hidden /> Try the demo
         </Link>
         <p className={styles.currency}>

@@ -4,7 +4,8 @@ import { supabaseConfig } from "@/lib/supabase/config";
 import { isLegacySessionCookie, isSessionCookie, sessionCookieOptions } from "@/lib/supabase/session-cookies";
 import { readSessionPolicy, sessionPolicyName, sessionStorageOptions } from "@/lib/supabase/session-policy";
 
-import { requestOrigin, restaurantPath } from "@/lib/hosts";
+import { productionOrigins, requestOrigin, restaurantPath } from "@/lib/hosts";
+import { posthogConfig } from "@/lib/posthog-config";
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -12,6 +13,8 @@ export async function proxy(request: NextRequest) {
   const kiosk = requestOrigin(request.headers, "kiosk");
   const origin = app ?? kiosk;
   const development = process.env.NODE_ENV === "development";
+  // The document's CSP stays in force when Next.js navigates to the landing page.
+  const analyticsHost = app?.origin === productionOrigins.app ? posthogConfig()?.host : undefined;
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const csp = [
     "default-src 'self'",
@@ -19,7 +22,7 @@ export async function proxy(request: NextRequest) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    `connect-src 'self'${development ? " ws:" : ""}`,
+    ["connect-src 'self'", development && "ws:", analyticsHost].filter(Boolean).join(" "),
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { LandingPricing, PricingPanel } from "./landing-pricing";
+import { LandingAnalytics } from "./landing-analytics";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -38,6 +39,8 @@ function RegisterLink({ compact = false }: { compact?: boolean }) {
     <Link
       className={compact ? styles.navButton : styles.primaryButton}
       href={registerPath}
+      data-cta-event="get_started_clicked"
+      data-cta-location={compact ? "header" : "hero"}
     >
       Get started <ArrowRight size={17} aria-hidden />
     </Link>
@@ -153,7 +156,7 @@ const steps = [
 
 export default function Home() {
   return (
-    <div className={styles.landing}>
+    <LandingAnalytics className={styles.landing}>
       <a className={styles.skipLink} href="#main-content">
         Skip to content
       </a>
@@ -191,7 +194,12 @@ export default function Home() {
             </p>
             <div className={styles.heroActions}>
               <RegisterLink />
-              <Link className={styles.demoButton} href={demoPath}>
+              <Link
+                className={styles.demoButton}
+                href={demoPath}
+                data-cta-event="demo_clicked"
+                data-cta-location="hero"
+              >
                 <CirclePlay size={19} strokeWidth={1.65} aria-hidden /> Try the
                 demo
               </Link>
@@ -308,6 +316,6 @@ export default function Home() {
           </Link>
         </div>
       </footer>
-    </div>
+    </LandingAnalytics>
   );
 }
