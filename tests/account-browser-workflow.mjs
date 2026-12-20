@@ -57,6 +57,14 @@ try {
     await page.waitForURL("**/workspace/**");
   }
   const authCookie = cookie => /-auth-token(?:\.\d+)?$/.test(cookie.name);
+  async function expireAccessToken(context, auth) {
+    const authName = auth[0].name.replace(/\.\d+$/, "");
+    const combined = await combineChunks(authName, name => auth.find(cookie => cookie.name === name)?.value);
+    const stored = JSON.parse(Buffer.from(combined.slice(7), "base64url"));
+    stored.expires_at = Math.floor(Date.now() / 1000) - 60;
+    const encoded = "base64-" + Buffer.from(JSON.stringify(stored)).toString("base64url");
+    await context.addCookies(createChunks(authName, encoded).map(chunk => ({ ...auth[0], ...chunk })));
+  }
   async function checkSession(page, remember) {
     const context = page.context();
     const original = await context.cookies(base);
@@ -69,13 +77,8 @@ try {
       else assert.equal(cookie.expires, -1);
     }
     // Make the SDK refresh the stored session on the next request.
-    const authName = auth[0].name.replace(/\.\d+$/, "");
-    const combined = await combineChunks(authName, name => auth.find(cookie => cookie.name === name)?.value);
-    const stored = JSON.parse(Buffer.from(combined.slice(7), "base64url"));
-    stored.expires_at = Math.floor(Date.now() / 1000) - 60;
-    const encoded = "base64-" + Buffer.from(JSON.stringify(stored)).toString("base64url");
     assert(auth.length > 1, "Cover real-world sessions split across multiple cookies");
-    await context.addCookies(createChunks(authName, encoded).map(chunk => ({ ...auth[0], ...chunk })));
+    await expireAccessToken(context, auth);
     const refreshBefore = fixture.refreshRequests();
     await page.reload();
     assert(fixture.refreshRequests() > refreshBefore);
@@ -89,9 +92,23 @@ try {
     // A fresh browser retains only cookies with a persistent expiry.
     const restarted = await browser.newContext({ storageState: { cookies: refreshed.filter(cookie => cookie.expires !== -1), origins: [] } });
     const restored = await restarted.newPage();
-    await restored.goto(base + "/workspace");
-    if (remember) assert(!restored.url().includes("/account/sign-in"));
-    else await restored.waitForURL(base + "/account/sign-in");
+    if (remember) {
+      await expireAccessToken(restarted, refreshed.filter(authCookie));
+      const refreshBeforeReturn = fixture.refreshRequests();
+      await restored.goto(base);
+      await restored.getByRole("link", { name: "Sign in", exact: true }).click();
+      await restored.waitForURL("**/workspace/**");
+      assert(fixture.refreshRequests() > refreshBeforeReturn, "Returning through Sign in refreshes the session");
+      const resumed = await restarted.cookies(base);
+      assert.equal(resumed.find(cookie => cookie.name === lifetime.name).value, lifetime.value);
+      for (const cookie of resumed.filter(authCookie)) {
+        assert(Math.abs(cookie.expires - auth[0].expires) < 2, "Returning through Sign in preserves cookie expiry");
+      }
+    } else {
+      await restored.goto(base);
+      await restored.getByRole("link", { name: "Sign in", exact: true }).click();
+      await restored.getByRole("checkbox", { name: "Keep me signed in on this device" }).waitFor();
+    }
     await restarted.close();
     // Surviving auth cookies cannot bypass a missing, modified or expired policy.
     for (const value of [null, lifetime.value + "x", createSessionPolicy(remember, fixture.env.SUPABASE_SECRET_KEY,

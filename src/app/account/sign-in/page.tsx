@@ -1,13 +1,20 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { CalendarDays, Clock3, PanelsTopLeft } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { LoginForm } from "@/components/login-form";
 import { AccountError } from "@/components/account-error";
+import { serverClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Sign in" };
 
 export default async function SignInPage({ searchParams }: PageProps<"/account/sign-in">) {
   const { notice, next } = await searchParams;
+  if (notice === undefined) {
+    const { data } = await (await serverClient()).auth.getClaims();
+    if (data?.claims.sub) redirect(next === "register" ? "/account/register" : "/workspace");
+  }
+
   return (
     <div className="entry">
       <header className="topbar">

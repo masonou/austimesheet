@@ -88,6 +88,8 @@ try {
         : undefined),
   });
   async function login(page, email, password = fixture.password) {
+    // Verify credentials from a signed-out browser, including after invitation setup.
+    await page.context().clearCookies();
     await page.goto(signInUrl);
     await page.getByLabel("Work email").fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);

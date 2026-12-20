@@ -70,7 +70,8 @@ export async function proxy(request: NextRequest) {
     return response;
   }
   if (restaurantPath(path) || path === "/kiosk") return deny();
-  const refresh = path === "/workspace" || path.startsWith("/workspace/") ||
+  const returningToSignIn = !write && path === "/account/sign-in" && !request.nextUrl.searchParams.has("notice");
+  const refresh = returningToSignIn || path === "/workspace" || path.startsWith("/workspace/") ||
     path === "/account/register" || path.startsWith("/account/register/");
   let response = next();
   const options = sessionCookieOptions(origin);
