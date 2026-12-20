@@ -108,6 +108,18 @@ try {
       await restored.goto(base);
       await restored.getByRole("link", { name: "Sign in", exact: true }).click();
       await restored.getByRole("checkbox", { name: "Keep me signed in on this device" }).waitFor();
+
+      // Returning to Sign in should still show the form if the browser kept its session cookies.
+      const restoredSession = await browser.newContext({ storageState: { cookies: refreshed, origins: [] } });
+      try {
+        const returning = await restoredSession.newPage();
+        await returning.goto(base);
+        await returning.getByRole("link", { name: "Sign in", exact: true }).click();
+        await returning.getByLabel("Password", { exact: true }).waitFor();
+        assert.equal(new URL(returning.url()).pathname, "/account/sign-in");
+      } finally {
+        await restoredSession.close();
+      }
     }
     await restarted.close();
     // Surviving auth cookies cannot bypass a missing, modified or expired policy.

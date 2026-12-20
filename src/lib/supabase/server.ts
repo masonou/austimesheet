@@ -6,6 +6,12 @@ import { supabaseConfig } from "./config";
 import { isSessionCookie, sessionCookieOptions } from "./session-cookies";
 import { createSessionPolicy, readSessionPolicy, sessionPolicyName, sessionStorageOptions } from "./session-policy";
 
+export async function hasRememberedSession() {
+  const origin = requestOrigin(await headers(), "app");
+  const ticket = (await cookies()).get(sessionPolicyName(origin))?.value;
+  return readSessionPolicy(ticket, process.env.SUPABASE_SECRET_KEY ?? "")?.remember === true;
+}
+
 // Pass a preference only when establishing a new session, never on refresh.
 export async function serverClient(preference?: { remember: boolean }) {
   const jar = await cookies();

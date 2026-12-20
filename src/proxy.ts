@@ -89,6 +89,10 @@ export async function proxy(request: NextRequest) {
   const { url, key } = supabaseConfig();
   const policyName = sessionPolicyName(origin);
   const policy = readSessionPolicy(request.cookies.get(policyName)?.value, process.env.SUPABASE_SECRET_KEY ?? "");
+  if (returningToSignIn && policy?.remember === false) {
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
   if (!policy) {
     const stale = request.cookies.getAll().filter(({ name }) => name === policyName || isSessionCookie(name, url, origin));
     for (const { name } of stale) request.cookies.delete(name);
