@@ -27,7 +27,7 @@ import styles from "./landing.module.css";
 export const metadata: Metadata = {
   title: "Timesheets for Australian hospitality venues",
   description:
-    "Clock staff in on a shared tablet, review weekly timesheets and export hours for payroll. See Shiftbook pricing and register your venue.",
+    "Clock staff in on a shared device, review weekly timesheets and export hours for payroll. See Shiftbook pricing and register your venue.",
   alternates: { canonical: `${productionOrigins.app}/` },
 };
 
@@ -135,7 +135,7 @@ function ExportExample() {
 
 const steps = [
   {
-    title: "Clock-in on a tablet",
+    title: "Clock-in on a shared device",
     text: "Each team member uses their PIN on a shared venue device to start and finish a shift.",
     visual: <KioskExample />,
     colour: styles.kioskArt,
@@ -189,7 +189,7 @@ export default function Home() {
               <em>served simple.</em>
             </h1>
             <p className={styles.intro}>
-              Your team clocks-in on one tablet. You review their hours and
+              Your team clocks-in on a shared device. You review their hours and
               export reports for payroll.
             </p>
             <div className={styles.heroActions}>
@@ -302,8 +302,15 @@ export default function Home() {
             </Suspense>
           </div>
         </section>
-        <section className={styles.contact} id="contact" aria-label="Contact Shiftbook">
-          <ContactPanel title="Have a question?" submitAction={submitPublicContact} />
+        <section
+          className={styles.contact}
+          id="contact"
+          aria-label="Contact Shiftbook"
+        >
+          <ContactPanel
+            title="Have a question?"
+            submitAction={submitPublicContact}
+          />
         </section>
       </main>
 
